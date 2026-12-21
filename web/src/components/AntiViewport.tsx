@@ -14,18 +14,27 @@ import {
   Layers,
   MessageSquare,
   FolderOpen,
+  GitBranch,
   Settings as SettingsIcon,
   MonitorSmartphone,
   Sparkles,
   MoreHorizontal,
   FileCode,
   Gauge,
-  Save
+  Save,
+  ListTodo,
+  FolderSearch,
+  Globe,
+  Copy,
+  Check
 } from 'lucide-react';
 import { AppConfig, EngineType, LaunchMode, ModelOption, Profile, SequenceStrategy } from '../types';
 import { apiFetch, apiUrl } from '../lib/api';
 import { FileBrowser } from './FileBrowser';
 import { MessageContent } from './MessageContent';
+import { GitView } from './GitView';
+import { DirectoryPickerModal } from './DirectoryPickerModal';
+import { TaskQueueDrawer } from './TaskQueueDrawer';
 
 interface AntiViewportProps {
   profiles: Profile[];
@@ -35,7 +44,7 @@ interface AntiViewportProps {
   onExit: () => void;
 }
 
-type StudioTab = 'chat' | 'files' | 'settings';
+type StudioTab = 'chat' | 'files' | 'git' | 'settings';
 type AgentMode = 'plan' | 'auto' | 'accept-edits';
 
 interface StreamMessage {
@@ -46,6 +55,13 @@ interface StreamMessage {
   tools?: string[];
   isError?: boolean;
 }
+
+const QUICK_COMMANDS = [
+  'Kiểm tra lỗi & chạy test',
+  'Tóm tắt git status & thay đổi',
+  'Giải thích kiến trúc dự án',
+  'Tối ưu code hiện tại'
+];
 
 export const AntiViewport: React.FC<AntiViewportProps> = ({
   profiles,
@@ -80,13 +96,21 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
   const [streaming, setStreaming] = useState(false);
   const [runningProfileName, setRunningProfileName] = useState('');
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
   const [usageInfo, setUsageInfo] = useState('');
 
-  // Inline Settings tab state
+  // Inline Settings & Tunnel state
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [devices, setDevices] = useState<Array<{ id: string; ip: string; userAgent: string }>>([]);
   const [savingConfig, setSavingConfig] = useState(false);
   const [configMsg, setConfigMsg] = useState('');
+  const [dirPicker, setDirPicker] = useState<'workspace' | 'profiles' | null>(null);
+  const [tunnelStatus, setTunnelStatus] = useState<{ status: string; url: string; error: string }>({
+    status: 'stopped',
+    url: '',
+    error: ''
+  });
+  const [copiedTunnel, setCopiedTunnel] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -143,7 +167,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
       .catch(() => {});
   }, [activeProfile?.id]);
 
-  // Fetch inline settings when Settings tab opens
+  // Fetch inline settings, devices & tunnel status
   useEffect(() => {
     if (activeTab !== 'settings') return;
     setConfigMsg('');
@@ -154,6 +178,10 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     apiFetch('/api/auth/devices')
       .then((r) => r.json())
       .then((d) => setDevices(Array.isArray(d.devices) ? d.devices : []))
+      .catch(() => {});
+    apiFetch('/api/tunnel/status')
+      .then((r) => r.json())
+      .then((d) => setTunnelStatus(d))
       .catch(() => {});
   }, [activeTab]);
 
@@ -177,18 +205,20 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     return '';
   };
 
-  const runStream = async () => {
-    const trimmed = promptInput.trim();
-    if (!trimmed || streaming) return;
+  const executePromptStream = async (promptsList: string[], overrideStrategy?: SequenceStrategy) => {
+    if (promptsList.length === 0 || streaming) return;
 
-    setPromptInput('');
+    const effectiveStrategy = overrideStrategy || strategy;
     setStreaming(true);
     const controller = new AbortController();
     abortRef.current = controller;
 
-    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', text: trimmed }]);
+    setMessages((prev) => [
+      ...prev,
+      { id: `u-${Date.now()}`, role: 'user', text: promptsList.join('\n---\n') }
+    ]);
 
-    const isMultiSequence = mode === 'multi' && orderedProfiles.length > 1;
+    const isMultiSequence = (mode === 'multi' && orderedProfiles.length > 1) || promptsList.length > 1;
     const endpoint = isMultiSequence
       ? '/api/sequence/run'
       : `/api/profiles/${encodeURIComponent(activeProfile.id)}/chat/stream`;
@@ -196,13 +226,13 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     const payload = isMultiSequence
       ? {
           profileIds: orderedProfiles.map((p) => p.id),
-          prompts: strategy === 'pipeline' ? trimmed.split(/\n---\n/).map((s) => s.trim()).filter(Boolean) : [trimmed],
-          mode: strategy,
+          prompts: promptsList,
+          mode: effectiveStrategy,
           model: selectedModel || undefined,
           agentMode
         }
       : {
-          prompt: trimmed,
+          prompt: promptsList[0],
           model: selectedModel || undefined,
           agentMode
         };
@@ -298,6 +328,17 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     }
   };
 
+  const runStream = async (overrideText?: string) => {
+    const trimmed = (overrideText ?? promptInput).trim();
+    if (!trimmed || streaming) return;
+    if (!overrideText) setPromptInput('');
+    const list =
+      mode === 'multi' && orderedProfiles.length > 1 && strategy === 'pipeline'
+        ? trimmed.split(/\n---\n/).map((s) => s.trim()).filter(Boolean)
+        : [trimmed];
+    await executePromptStream(list);
+  };
+
   const checkUsage = async () => {
     setQuickMenuOpen(false);
     setUsageInfo('Đang kiểm tra quota...');
@@ -310,15 +351,16 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     }
   };
 
-  const saveInlineConfig = async () => {
-    if (!config) return;
+  const saveInlineConfig = async (nextCfg?: AppConfig) => {
+    const target = nextCfg || config;
+    if (!target) return;
     setSavingConfig(true);
     setConfigMsg('');
     try {
       const res = await apiFetch('/api/config', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config)
+        body: JSON.stringify(target)
       });
       setConfigMsg(res.ok ? 'Đã lưu cấu hình!' : 'Lỗi lưu cấu hình');
     } catch {
@@ -328,15 +370,28 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     }
   };
 
+  const toggleTunnel = async () => {
+    const isRunning = tunnelStatus.status === 'running' || tunnelStatus.status === 'starting';
+    const endpoint = isRunning ? '/api/tunnel/stop' : '/api/tunnel/start';
+    setTunnelStatus((prev) => ({ ...prev, status: isRunning ? 'stopped' : 'starting', error: '' }));
+    try {
+      const res = await apiFetch(endpoint, { method: 'POST' });
+      const data = await res.json();
+      setTunnelStatus(data);
+    } catch {
+      setTunnelStatus((prev) => ({ ...prev, status: 'error', error: 'Lỗi gọi Tunnel API' }));
+    }
+  };
+
   return (
     <div className="h-full flex flex-col bg-zinc-950 safe-top safe-bottom relative">
-      {/* Floating Top Glass Pill Bar: [Chat] [Files] [Settings] */}
+      {/* Floating Top Glass Pill Bar: [Chat] [Files] [Git] [Settings] */}
       {!zenMode ? (
         <div className="px-3 pt-2.5 pb-1.5 shrink-0 flex flex-col items-center gap-2 z-20">
           <div className="flex items-center gap-1 p-1 rounded-full bg-zinc-900/90 backdrop-blur-md border border-zinc-800/90 shadow-xl">
             <button
               onClick={() => setActiveTab('chat')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
                 activeTab === 'chat'
                   ? 'bg-sky-500 text-white shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -347,7 +402,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
             </button>
             <button
               onClick={() => setActiveTab('files')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
                 activeTab === 'files'
                   ? 'bg-sky-500 text-white shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -357,8 +412,19 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
               <span>Files</span>
             </button>
             <button
+              onClick={() => setActiveTab('git')}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
+                activeTab === 'git'
+                  ? 'bg-sky-500 text-white shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              <span>Git</span>
+            </button>
+            <button
               onClick={() => setActiveTab('settings')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
                 activeTab === 'settings'
                   ? 'bg-sky-500 text-white shadow-sm'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -423,7 +489,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
         </button>
       )}
 
-      {/* TAB 1: CHAT (Mobile Stream OR 100% Antigravity Hub) */}
+      {/* TAB 1: CHAT */}
       {activeTab === 'chat' && (
         engine === 'hub' ? (
           <div className="flex-1 relative bg-zinc-950 flex flex-col min-h-0">
@@ -503,19 +569,29 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
           </div>
         ) : (
           <div className="flex-1 flex flex-col min-h-0">
-            {/* Stream Messages */}
             <div className="flex-1 overflow-y-auto px-3.5 py-2 space-y-3">
               {messages.length === 0 && (
-                <div className="h-full flex flex-col items-center justify-center text-center px-6 text-zinc-500">
+                <div className="h-full flex flex-col items-center justify-center text-center px-4">
                   <Sparkles className="w-7 h-7 text-sky-400/80 mb-2" />
                   <p className="text-sm font-medium text-zinc-200">
                     {mode === 'multi' && orderedProfiles.length > 1
                       ? `Multi-Anti (${orderedProfiles.length} tài khoản liên tiếp)`
                       : activeProfile.name}
                   </p>
-                  <p className="text-xs text-zinc-500 mt-1">
-                    Nhập yêu cầu bên dưới hoặc bấm nút Hub ở thanh dưới để mở 100% Antigravity Hub.
+                  <p className="text-xs text-zinc-500 mt-1 mb-4">
+                    Chạy theo tài khoản Antigravity thật của bạn — chọn nhanh lệnh hoặc nhập bên dưới:
                   </p>
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {QUICK_COMMANDS.map((cmd) => (
+                      <button
+                        key={cmd}
+                        onClick={() => runStream(cmd)}
+                        className="px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 active:scale-95 transition"
+                      >
+                        {cmd}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -530,7 +606,6 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
                       <span className="text-[10px] text-zinc-500 mb-1 px-1">{m.profileName}</span>
                     )}
 
-                    {/* Progress Updates Card (AvenalJ style) */}
                     {m.role === 'assistant' && m.tools && m.tools.length > 0 && (
                       <div className="w-full mb-2 rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-3">
                         <div className="flex items-center justify-between mb-1.5">
@@ -589,12 +664,11 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
                 </div>
               )}
 
-              {/* Model + Mode + Multi-Anti Strategy Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 <select
                   value={selectedModel}
                   onChange={(e) => setSelectedModel(e.target.value)}
-                  className="bg-zinc-900/90 border border-zinc-800 rounded-full px-3 py-1.5 text-xs text-zinc-200 max-w-[185px] focus:outline-none"
+                  className="bg-zinc-900/90 border border-zinc-800 rounded-full px-3 py-1.5 text-xs text-zinc-200 max-w-[180px] focus:outline-none"
                 >
                   {models.length === 0 && <option value="">Default Model</option>}
                   {models.map((m) => (
@@ -630,7 +704,6 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
                 )}
               </div>
 
-              {/* Send a message... + circular blue Send button */}
               <div className="flex items-end gap-2">
                 <textarea
                   rows={1}
@@ -655,7 +728,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
                   </button>
                 ) : (
                   <button
-                    onClick={runStream}
+                    onClick={() => runStream()}
                     disabled={!promptInput.trim()}
                     className="w-10 h-10 rounded-full bg-sky-500 text-white flex items-center justify-center disabled:opacity-40 shrink-0 shadow-lg"
                     title="Gửi"
@@ -665,7 +738,6 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
                 )}
               </div>
 
-              {/* Bottom Navigation Pill Bar */}
               <div className="flex items-center justify-between pt-0.5 relative">
                 <button
                   onClick={onExit}
@@ -683,6 +755,15 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
                   >
                     <MonitorSmartphone className="w-4 h-4" />
                     <span>Hub</span>
+                  </button>
+                  <span className="text-zinc-700">|</span>
+                  <button
+                    onClick={() => setQueueOpen(true)}
+                    className="p-1 text-zinc-300 hover:text-sky-400 flex items-center gap-1 text-xs"
+                    title="Hàng đợi Task Queue"
+                  >
+                    <ListTodo className="w-4 h-4" />
+                    <span>Queue</span>
                   </button>
                   <span className="text-zinc-700">|</span>
                   <button
@@ -732,47 +813,66 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
       {/* TAB 2: FILES */}
       {activeTab === 'files' && <FileBrowser />}
 
-      {/* TAB 3: SETTINGS */}
+      {/* TAB 3: GIT */}
+      {activeTab === 'git' && <GitView />}
+
+      {/* TAB 4: SETTINGS */}
       {activeTab === 'settings' && (
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
           <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-3 text-sm">
-            <h3 className="text-sm font-semibold text-zinc-100">Cài đặt Workspace & Server</h3>
+            <h3 className="text-sm font-semibold text-zinc-100">Cài đặt Workspace &amp; Server</h3>
 
             {config ? (
               <>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Thư mục Workspace (cho tab Files & Agent)</label>
-                  <input
-                    value={config.defaultWorkspace}
-                    onChange={(e) => setConfig({ ...config, defaultWorkspace: e.target.value })}
-                    placeholder="VD: F:\my_project"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
-                  />
+                  <label className="block text-xs text-zinc-400 mb-1">Thư mục Workspace (Files, Git &amp; Agent)</label>
+                  <div className="flex gap-2">
+                    <input
+                      value={config.defaultWorkspace}
+                      onChange={(e) => setConfig({ ...config, defaultWorkspace: e.target.value })}
+                      placeholder="VD: F:\my_project"
+                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                    />
+                    <button
+                      onClick={() => setDirPicker('workspace')}
+                      className="px-3 rounded-xl bg-zinc-800 text-zinc-200 text-xs flex items-center gap-1 shrink-0"
+                    >
+                      <FolderSearch className="w-3.5 h-3.5" /> Chọn
+                    </button>
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs text-zinc-400 mb-1">Thư mục Profiles Antigravity</label>
-                  <input
-                    value={config.profilesDir}
-                    onChange={(e) => setConfig({ ...config, profilesDir: e.target.value })}
-                    placeholder="VD: F:\Antigravity\Antigravity\Profiles"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      value={config.profilesDir}
+                      onChange={(e) => setConfig({ ...config, profilesDir: e.target.value })}
+                      placeholder="VD: F:\Antigravity\Antigravity\Profiles"
+                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                    />
+                    <button
+                      onClick={() => setDirPicker('profiles')}
+                      className="px-3 rounded-xl bg-zinc-800 text-zinc-200 text-xs flex items-center gap-1 shrink-0"
+                    >
+                      <FolderSearch className="w-3.5 h-3.5" /> Chọn
+                    </button>
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Mã PIN (6 số hoặc "none")</label>
+                  <label className="block text-xs text-zinc-400 mb-1">Mã PIN bảo mật (6 số)</label>
                   <input
                     value={config.pin}
                     onChange={(e) => setConfig({ ...config, pin: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100 font-mono"
                   />
                 </div>
 
                 {configMsg && <p className="text-xs text-emerald-400">{configMsg}</p>}
 
                 <button
-                  onClick={saveInlineConfig}
+                  onClick={() => saveInlineConfig()}
                   disabled={savingConfig}
                   className="w-full py-2.5 rounded-xl bg-sky-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
@@ -783,6 +883,60 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
             ) : (
               <p className="text-xs text-zinc-500">Đang tải cấu hình...</p>
             )}
+          </div>
+
+          {/* Cloudflare Tunnel (HTTPS Remote without Tailscale) */}
+          <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-sky-400" />
+                <h3 className="text-xs font-semibold text-zinc-100">
+                  Cloudflare Tunnel (HTTPS 4G/5G — Không cần Tailscale)
+                </h3>
+              </div>
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full ${
+                  tunnelStatus.status === 'running'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-zinc-800 text-zinc-400'
+                }`}
+              >
+                {tunnelStatus.status}
+              </span>
+            </div>
+
+            {tunnelStatus.url && (
+              <div className="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2">
+                <span className="text-xs font-mono text-sky-400 truncate">{tunnelStatus.url}</span>
+                <button
+                  onClick={() => {
+                    navigator.clipboard?.writeText(tunnelStatus.url);
+                    setCopiedTunnel(true);
+                    setTimeout(() => setCopiedTunnel(false), 1500);
+                  }}
+                  className="ml-2 p-1 rounded bg-zinc-800 text-zinc-200 shrink-0"
+                >
+                  {copiedTunnel ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            )}
+
+            {tunnelStatus.error && (
+              <p className="text-[11px] text-amber-400">{tunnelStatus.error}</p>
+            )}
+
+            <button
+              onClick={toggleTunnel}
+              className={`w-full py-2 rounded-xl text-xs font-semibold ${
+                tunnelStatus.status === 'running' || tunnelStatus.status === 'starting'
+                  ? 'bg-red-600/20 border border-red-500/30 text-red-300'
+                  : 'bg-zinc-800 text-zinc-200'
+              }`}
+            >
+              {tunnelStatus.status === 'running' || tunnelStatus.status === 'starting'
+                ? 'Tắt Cloudflare Tunnel'
+                : 'Bật Cloudflare Tunnel'}
+            </button>
           </div>
 
           <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-2.5">
@@ -820,6 +974,35 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
           </div>
         </div>
       )}
+
+      {/* Task Queue Drawer */}
+      <TaskQueueDrawer
+        open={queueOpen}
+        profiles={orderedProfiles}
+        strategy={strategy}
+        onChangeStrategy={setStrategy}
+        onClose={() => setQueueOpen(false)}
+        onRunQueue={(promptsList, chosenStrategy) =>
+          executePromptStream(promptsList, chosenStrategy)
+        }
+      />
+
+      {/* Directory Picker Modal */}
+      <DirectoryPickerModal
+        open={dirPicker !== null}
+        title={dirPicker === 'workspace' ? 'Chọn thư mục Workspace' : 'Chọn thư mục Profiles'}
+        initialPath={dirPicker === 'workspace' ? config?.defaultWorkspace : config?.profilesDir}
+        onClose={() => setDirPicker(null)}
+        onSelect={(selectedPath) => {
+          if (!config) return;
+          const updated =
+            dirPicker === 'workspace'
+              ? { ...config, defaultWorkspace: selectedPath }
+              : { ...config, profilesDir: selectedPath };
+          setConfig(updated);
+          saveInlineConfig(updated);
+        }}
+      />
 
       {/* Quota quick-view modal */}
       {usageInfo && (

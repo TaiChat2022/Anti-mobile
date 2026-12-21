@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
@@ -8,6 +9,15 @@ import { ROOT_DIR, loadConfig, saveConfig, generatePin, findAgyBinary, getLanUrl
 import { listProfiles, runAgyCommand } from './profiles.mjs';
 import { HubManager, attachHubProxy } from './hubManager.mjs';
 import { handleSingleStream, handleSequenceStream } from './streamRunner.mjs';
+import {
+  getGitStatus,
+  getGitDiff,
+  stageFile,
+  unstageFile,
+  discardFile,
+  commitChanges
+} from './gitService.mjs';
+import { TunnelManager } from './tunnel.mjs';
 import {
   createAuthCheck,
   isPinEnabled,
@@ -26,6 +36,7 @@ import { EMBEDDED_WEB } from './embeddedWeb.mjs';
 
 let currentConfig = loadConfig();
 const hubManager = new HubManager();
+const tunnelManager = new TunnelManager();
 const authCheck = createAuthCheck(() => currentConfig);
 const requireAuth = requireAuthMiddleware(authCheck);
 
@@ -379,6 +390,119 @@ app.get('/api/files/read', requireAuth, (req, res) => {
   }
 });
 
+// Git endpoints for Workspace
+app.get('/api/git/status', requireAuth, async (_req, res) => {
+  const cwd = currentConfig.defaultWorkspace || ROOT_DIR;
+  try {
+    res.json(await getGitStatus(cwd));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/git/diff', requireAuth, async (req, res) => {
+  const cwd = currentConfig.defaultWorkspace || ROOT_DIR;
+  try {
+    const diff = await getGitDiff(cwd, String(req.query?.path || ''));
+    res.json({ diff });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/git/stage', requireAuth, async (req, res) => {
+  const cwd = currentConfig.defaultWorkspace || ROOT_DIR;
+  try {
+    await stageFile(cwd, req.body?.path || '.');
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/git/unstage', requireAuth, async (req, res) => {
+  const cwd = currentConfig.defaultWorkspace || ROOT_DIR;
+  try {
+    await unstageFile(cwd, req.body?.path);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/git/discard', requireAuth, async (req, res) => {
+  const cwd = currentConfig.defaultWorkspace || ROOT_DIR;
+  try {
+    await discardFile(cwd, req.body?.path);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/git/commit', requireAuth, async (req, res) => {
+  const cwd = currentConfig.defaultWorkspace || ROOT_DIR;
+  try {
+    const output = await commitChanges(cwd, req.body?.message);
+    res.json({ ok: true, output });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Interactive PC Folder Picker
+app.get('/api/fs/dirs', requireAuth, (req, res) => {
+  const rawPath = String(req.query?.path || '').trim();
+  if (!rawPath) {
+    if (process.platform === 'win32') {
+      const drives = [];
+      for (let code = 67; code <= 90; code += 1) {
+        const drv = `${String.fromCharCode(code)}:\\`;
+        if (fs.existsSync(drv)) {
+          drives.push({ name: drv, path: drv });
+        }
+      }
+      return res.json({ currentPath: '', parentPath: '', dirs: drives });
+    }
+    return res.json({
+      currentPath: os.homedir(),
+      parentPath: path.dirname(os.homedir()),
+      dirs: [{ name: '/', path: '/' }, { name: 'Home', path: os.homedir() }]
+    });
+  }
+
+  const target = path.resolve(rawPath);
+  if (!fs.existsSync(target)) {
+    return res.status(404).json({ error: 'Folder not found' });
+  }
+  try {
+    const dirs = fs.readdirSync(target, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && !d.name.startsWith('$') && d.name !== 'System Volume Information')
+      .map((d) => ({ name: d.name, path: path.join(target, d.name) }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    const parsed = path.parse(target);
+    const parentPath = target === parsed.root ? '' : path.dirname(target);
+    return res.json({ currentPath: target, parentPath, dirs });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Cloudflare Tunnel (HTTPS remote access without Tailscale)
+app.get('/api/tunnel/status', requireAuth, (_req, res) => {
+  res.json(tunnelManager.getStatus());
+});
+
+app.post('/api/tunnel/start', requireAuth, async (_req, res) => {
+  const status = await tunnelManager.start(currentConfig.port || 4500);
+  res.json(status);
+});
+
+app.post('/api/tunnel/stop', requireAuth, (_req, res) => {
+  res.json(tunnelManager.stop());
+});
+
 const httpServer = http.createServer(app);
 attachHubProxy(app, httpServer, hubManager, authCheck);
 
@@ -429,7 +553,8 @@ httpServer.listen(port, '0.0.0.0', async () => {
 });
 
 function shutdown() {
-  console.log('\n[server] Stopping all Antigravity Hub processes...');
+  console.log('\n[server] Stopping all Antigravity Hub & Tunnel processes...');
+  tunnelManager.stop();
   hubManager.stopAll();
   httpServer.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000);
