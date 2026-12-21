@@ -859,7 +859,7 @@ mod tests {
 
     #[test]
     fn import_emails_and_dummy_migration_work() {
-        let legacy = r#"{"accounts":[{"id":"acc-0","name":"Tài khoản chính","email":"slot0@gmail.com","authUser":0,"pcSyncUrl":"","color":"#10b981"}]}"#;
+        let legacy = r##"{"accounts":[{"id":"acc-0","name":"Tài khoản chính","email":"slot0@gmail.com","authUser":0,"pcSyncUrl":"","color":"#10b981"}]}"##;
         let migrated = AppState::from_json_or_default(legacy);
         assert!(migrated.accounts.is_empty());
 
