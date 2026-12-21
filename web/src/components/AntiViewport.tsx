@@ -23,7 +23,7 @@ import {
   Save
 } from 'lucide-react';
 import { AppConfig, EngineType, LaunchMode, ModelOption, Profile, SequenceStrategy } from '../types';
-import { apiFetch, apiUrl, openDirectAntigravity } from '../lib/api';
+import { apiFetch, apiUrl } from '../lib/api';
 import { FileBrowser } from './FileBrowser';
 import { MessageContent } from './MessageContent';
 
@@ -782,14 +782,8 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
 
           <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-2">
             <button
-              onClick={() => openDirectAntigravity(0)}
-              className="w-full py-2.5 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-medium flex items-center justify-center gap-2"
-            >
-              <ExternalLink className="w-3.5 h-3.5" /> Mở Antigravity Web trực tiếp
-            </button>
-            <button
               onClick={onExit}
-              className="w-full py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-400 text-xs font-medium"
+              className="w-full py-2.5 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-medium"
             >
               Đổi tài khoản / Quay lại Launcher
             </button>

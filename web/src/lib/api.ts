@@ -1,5 +1,3 @@
-import { Browser } from '@capacitor/browser';
-
 const SERVER_URL_KEY = 'anti_mobile_server_url';
 const PIN_STORAGE_KEY = 'anti_mobile_pin';
 const RECENT_SERVERS_KEY = 'anti_mobile_recent_servers';
@@ -74,23 +72,6 @@ export function apiUrl(path: string, includePinQuery = false): string {
     }
   }
   return full;
-}
-
-export async function openDirectAntigravity(authUserIndex = 0, customUrl = ''): Promise<void> {
-  const baseUrl = customUrl.trim() || 'https://antigravity.google';
-  const url = !customUrl.trim() && authUserIndex > 0
-    ? `${baseUrl}/?authuser=${authUserIndex}`
-    : baseUrl;
-
-  if (isNativeApp()) {
-    try {
-      await Browser.open({ url, presentationStyle: 'fullscreen' });
-      return;
-    } catch {
-      // fallback to window.open
-    }
-  }
-  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {

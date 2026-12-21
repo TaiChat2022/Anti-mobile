@@ -35,7 +35,7 @@ export const AccountLauncher: React.FC<AccountLauncherProps> = ({
   onLaunch
 }) => {
   const [mode, setMode] = useState<LaunchMode>('single');
-  const [engine, setEngine] = useState<EngineType>('hub');
+  const [engine, setEngine] = useState<EngineType>('stream');
   const [multiOrder, setMultiOrder] = useState<string[]>([]);
   const [usageModal, setUsageModal] = useState<{ name: string; text: string } | null>(null);
   const [checkingUsageId, setCheckingUsageId] = useState<string | null>(null);
