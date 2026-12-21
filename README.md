@@ -1,29 +1,29 @@
 <div align="center">
   <img src="web/public/icon.svg" width="96" height="96" alt="Anti-Mobile" />
-  <h1>Anti-Mobile — Google Antigravity cho Android &amp; iOS</h1>
+  <h1>Anti-Mobile — 100% Google Antigravity trên Điện thoại</h1>
   <p>
-    Ứng dụng miễn phí (MIT), mã nguồn mở cho phép chạy <strong>100% Google Antigravity</strong> trên điện thoại
-    <strong>Android &amp; iOS</strong>,<br/>
-    hỗ trợ chọn <strong>1 tài khoản</strong> hoặc <strong>Multi-Anti (chọn nhiều tài khoản chạy liên tiếp)</strong>
-    qua <code>agy</code> CLI chính thức.
+    Ứng dụng miễn phí (MIT), mã nguồn mở cho <strong>Android &amp; iOS</strong> — <strong>không cần máy tính, không cần Bridge Server, không cần API Key</strong>.<br/>
+    Chỉ chọn <strong>1 tài khoản</strong> hoặc <strong>Multi-Anti (chọn nhiều tài khoản chạy liên tiếp)</strong>, phần còn lại chạy <strong>100% Google Antigravity Cloud</strong> (<code>antigravity.google.com</code>).
   </p>
 
   <p>
+    <a href="https://taichat2022.github.io/Anti-mobile/">
+      <img src="assets/btn-pwa.svg" height="62" alt="Mở ngay / Cài PWA (Free)" />
+    </a>
+    &nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-Android.apk">
       <img src="assets/btn-android.svg" height="62" alt="Tải Android (.apk)" />
     </a>
-    &nbsp;&nbsp;
+    &nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-iOS-Unsigned.ipa">
       <img src="assets/btn-ios.svg" height="62" alt="Tải iOS (.ipa)" />
     </a>
   </p>
 
   <p>
-    <a href="https://github.com/TaiChat2022/Anti-mobile/releases">📦 GitHub Releases (.apk / .ipa)</a>
+    <a href="https://taichat2022.github.io/Anti-mobile/">🌐 Mở trực tiếp trên Điện thoại</a>
     &nbsp;•&nbsp;
-    <a href="https://github.com/TaiChat2022/Anti-mobile/archive/refs/heads/main.zip">⬇️ Source (.zip)</a>
-    &nbsp;•&nbsp;
-    <a href="#cài-app-lên-điện-thoại-android--ios">📱 Cài PWA không cần sideload</a>
+    <a href="https://github.com/TaiChat2022/Anti-mobile/releases">📦 Releases (.apk / .ipa)</a>
     &nbsp;•&nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/actions">⚙️ GitHub Actions</a>
   </p>
@@ -33,57 +33,26 @@
 
 ## Tính năng chính / Key Features
 
-- **100% Antigravity trên Mobile**: Chạy trực tiếp giao diện web chính thức `agy --hub` toàn màn hình (kèm chế độ Zen ẩn thanh điều hướng) hoặc dùng **Mobile Stream** tối ưu cho màn hình dọc.
+- **100% Độc lập trên Điện thoại (Không cần PC)**: Chạy trực tiếp trên nền tảng đám mây chính thức **`https://antigravity.google.com`** của Google (đầy đủ Terminal, GitHub, Google Drive, upload file, `/plan`, `/swarm`, Gemini 4).
 - **Chọn 1 tài khoản hoặc Multi-Anti (Liên tiếp)**:
-  - **1 Tài khoản**: Chạm vào bất kỳ profile nào để mở ngay Antigravity.
-  - **Multi-Anti (Liên tiếp)**: Chạm chọn nhiều tài khoản theo thứ tự (`1 -> 2 -> 3...`), chuyển qua lại nhanh bằng thanh pill trên cùng hoặc chạy tự động liên tiếp (**Auto-Failover** khi hết quota, **Chạy lần lượt tất cả**, hoặc **Pipeline**).
-- **Hỗ trợ mọi thiết bị di động (Free 100%)**:
-  - **Android (`.apk`)**: Cài trực tiếp file `Anti-Mobile-Android.apk` hoặc cài qua Chrome (PWA).
-  - **iOS (`.ipa` & PWA)**: Cài `Anti-Mobile-iOS-Unsigned.ipa` qua AltStore/Sideloadly, hoặc mở Safari → Share → **Add to Home Screen** (không cần Apple Developer).
-- **Kết nối nhanh bằng mã QR**: Mở bridge trên máy đang chạy Antigravity, quét QR bằng camera điện thoại là dùng ngay.
+  - **1 Tài khoản**: Chạm vào bất kỳ tài khoản nào → mở ngay **100% Antigravity** (`?authuser=N`). Hỗ trợ tự mở thẳng vào tài khoản gần nhất khi bật app.
+  - **Multi-Anti (Liên tiếp)**: Chạm chọn nhiều tài khoản theo thứ tự (`1 -> 2 -> 3...`).
+    - Trên **Android (`.apk`)**: Thanh công cụ ngay trên cửa sổ Antigravity có sẵn nút **⚡ Chuyển sang Acc Anti tiếp theo** và menu chọn nhanh từng tài khoản.
+    - **Tự động giữ Prompt nháp**: Nhập sẵn prompt để mỗi lần đổi sang tài khoản kế tiếp, app tự copy sẵn vào Clipboard cho bạn dán chạy tiếp ngay khi acc trước hết quota.
+- **Miễn phí 100% cho mọi người (Android & iOS)**:
+  - **PWA (iOS Safari & Android Chrome)**: Mở `https://taichat2022.github.io/Anti-mobile/` → **Add to Home Screen** (không cần Apple Developer, không bị Samsung chặn APK).
+  - **Android `.apk`** & **iOS `.ipa`**: Tải trực tiếp tại mục Releases.
 
 ---
 
-## Cài đặt & Chạy nhanh / Quick Start
+## Hướng dẫn nhanh trên Điện thoại
 
-### Bước 1: Chạy Bridge trên máy đang cài Antigravity
-- Yêu cầu [Node.js](https://nodejs.org/) `>= 18` và [Google Antigravity CLI (`agy`)](https://antigravity.google/).
-- **Windows**: Double-click **`start-windows.bat`**.
-- **macOS / Linux**:
-  ```bash
-  chmod +x start-mac-linux.sh
-  ./start-mac-linux.sh
-  ```
-
-### Bước 2: Mở trên điện thoại (Android & iOS)
-- **Android**: Tải và cài **`Anti-Mobile-Android.apk`**, mở app và nhập địa chỉ `http://<IP-PC>:4500` (hoặc cài bản PWA qua Chrome).
-- **iOS**: Cài **`Anti-Mobile-iOS-Unsigned.ipa`** (qua AltStore/Sideloadly) **hoặc** quét mã QR bằng Camera → mở Safari → **Share → Add to Home Screen**.
-
----
-
-## Cài App lên Điện thoại (Android & iOS)
-
-1. Đảm bảo điện thoại và máy tính dùng **cùng Wi-Fi / LAN**.
-2. Quét mã **QR** hiện trên terminal máy tính bằng camera điện thoại.
-3. **iOS (iPhone / iPad)**: Mở link trong **Safari** → bấm **Share** (Chia sẻ) → **Add to Home Screen** (Thêm vào MH chính).
-4. **Android**: Mở link trong **Chrome** → bấm **⋮** → **Install app** (Cài đặt ứng dụng), hoặc cài trực tiếp file `.apk` ở mục Releases.
-
----
-
-## Bảo mật (Không cần Tailscale)
-
-Anti-Mobile được bảo vệ nhiều lớp ngay khi khởi động:
-- **Mã PIN ghép nối 6 số tự động bật mặc định**: Mỗi lần cài mới, server tự sinh mã PIN 6 số ngẫu nhiên (hiện trên màn hình PC).
-- **Chống dò mật khẩu (Rate Limiting)**: Nhập sai PIN **5 lần** sẽ tự động khóa IP trong **15 phút** (`HTTP 429`), so sánh PIN bằng `crypto.timingSafeEqual`.
-- **Session Token riêng cho từng thiết bị**: Sau khi nhập PIN đúng, điện thoại nhận token ngẫu nhiên (lưu dưới dạng hash SHA-256 trên PC, không lưu mã PIN thô trên điện thoại). Bạn có thể xem và **Thu hồi (Revoke)** quyền từng thiết bị ngay trong **Settings**.
-- **Giới hạn CORS & Security Headers**: Chỉ cho phép truy cập từ app mobile, mạng LAN nội bộ hoặc Cloudflare Tunnel HTTPS (`*.trycloudflare.com`), kèm `X-Content-Type-Options: nosniff` và `Referrer-Policy: no-referrer`.
-
-### Dùng từ xa qua 4G / 5G (Không cần Tailscale)
-- Khuyên dùng **Cloudflare Tunnel** (miễn phí, mã hóa HTTPS đầu-cuối, không cần cài VPN hay mở cổng router):
-  ```bash
-  cloudflared tunnel --url http://127.0.0.1:4500
-  ```
-  Sau đó dán link `https://...trycloudflare.com` vào app trên điện thoại và nhập mã PIN 6 số là dùng an toàn mọi lúc mọi nơi.
+1. **Cài hoặc mở app** bằng 1 trong 3 cách:
+   - **Nhanh nhất (Android & iPhone)**: Mở link **`https://taichat2022.github.io/Anti-mobile/`** trên Chrome/Safari → chọn **Thêm vào màn hình chính (Add to Home Screen)**.
+   - **Android APK**: Tải **`Anti-Mobile-Android.apk`** từ Releases và cài đặt.
+   - **iOS IPA**: Tải **`Anti-Mobile-iOS-Unsigned.ipa`** cài qua AltStore / Sideloadly.
+2. **Đăng nhập Google**: Bấm **`+ Google`** ở góc trên để đăng nhập các tài khoản Google bạn muốn dùng.
+3. **Chọn 1 Tài khoản** (mở ngay) hoặc **Multi-Anti (Liên tiếp)** để chạy nối tiếp nhiều tài khoản khi hết quota.
 
 ---
 

@@ -1,15 +1,12 @@
 {
   "name": "anti-mobile",
-  "version": "1.0.0",
-  "description": "Free, open-source Android & iOS mobile app and local bridge for running Google Antigravity with single-account and multi-account sequential switching.",
+  "version": "2.0.0",
+  "description": "Free, open-source Android & iOS mobile app for running 100% Google Antigravity 2.0 Cloud with single-account and multi-account sequential switching (no PC required).",
   "type": "module",
-  "main": "server/index.mjs",
   "scripts": {
-    "server": "node server/index.mjs",
-    "dev:web": "npm --prefix web run dev",
-    "dev": "concurrently \"npm run server\" \"npm run dev:web\"",
+    "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
-    "start": "node server/index.mjs",
+    "preview": "npm --prefix web run preview",
     "cap:sync": "npm run build && npx cap sync"
   },
   "keywords": [
@@ -24,14 +21,5 @@
   "license": "MIT",
   "engines": {
     "node": ">=18.0.0"
-  },
-  "dependencies": {
-    "cors": "^2.8.5",
-    "express": "^4.21.2",
-    "http-proxy": "^1.18.1",
-    "qrcode": "^1.5.4"
-  },
-  "devDependencies": {
-    "concurrently": "^9.1.2"
   }
 }

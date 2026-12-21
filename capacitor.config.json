@@ -3,8 +3,7 @@
   "appName": "Anti-Mobile",
   "webDir": "web/dist",
   "server": {
-    "cleartext": true,
-    "androidScheme": "http"
+    "androidScheme": "https"
   },
   "ios": {
     "contentInset": "automatic"

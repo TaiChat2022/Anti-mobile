@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v2.0.0)'
         required: false
-        default: 'v1.0.0'
+        default: 'v2.0.0'
 
 permissions:
   contents: write
@@ -35,20 +35,12 @@ jobs:
           npm --prefix web ci
           npm run build
 
-      - name: Add Capacitor Android & build APK
+      - name: Add Capacitor Android, inject Custom Tabs plugin & build APK
         run: |
           npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/browser@7
           npx cap add android
           npx cap sync android
-          node -e '
-            const fs = require("fs");
-            const p = "android/app/src/main/AndroidManifest.xml";
-            let xml = fs.readFileSync(p, "utf8");
-            if (!xml.includes("usesCleartextTraffic")) {
-              xml = xml.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
-              fs.writeFileSync(p, xml);
-            }
-          '
+          node scripts/inject-android-customtabs.mjs
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -81,8 +73,6 @@ jobs:
           npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor/browser@7
           npx cap add ios
           npx cap sync ios
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" ios/App/App/Info.plist || true
           if [ -d "ios/App/App.xcworkspace" ]; then
             xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build
           else
@@ -114,7 +104,7 @@ jobs:
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
             echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           else
-            echo "name=${{ github.event.inputs.tag || 'v1.0.0' }}" >> "$GITHUB_OUTPUT"
+            echo "name=${{ github.event.inputs.tag || 'v2.0.0' }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create GitHub Release
