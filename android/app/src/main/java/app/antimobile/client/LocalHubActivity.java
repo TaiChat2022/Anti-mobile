@@ -37,8 +37,8 @@ public class LocalHubActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         Window win = getWindow();
-        win.setStatusBarColor(Color.parseColor("#0B0D12"));
-        win.setNavigationBarColor(Color.parseColor("#0B0D12"));
+        win.setStatusBarColor(Color.parseColor("#09090B"));
+        win.setNavigationBarColor(Color.parseColor("#09090B"));
 
         int port = getIntent().getIntExtra("port", 4410);
         String name = getIntent().getStringExtra("accountName");
@@ -46,19 +46,19 @@ public class LocalHubActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#0B0D12"));
+        root.setBackgroundColor(Color.parseColor("#09090B"));
         root.setFitsSystemWindows(true);
 
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(dp(10), dp(6), dp(10), dp(6));
-        topBar.setBackgroundColor(Color.parseColor("#0B0D12"));
+        topBar.setBackgroundColor(Color.parseColor("#09090B"));
 
         Button backBtn = new Button(this);
         backBtn.setText("←");
         backBtn.setTextColor(Color.WHITE);
-        backBtn.setBackground(pill(Color.parseColor("#181C26")));
+        backBtn.setBackground(pill(Color.parseColor("#18181B")));
         backBtn.setMinWidth(0);
         backBtn.setMinimumWidth(0);
         backBtn.setMinHeight(0);
@@ -77,10 +77,10 @@ public class LocalHubActivity extends Activity {
 
         Button fsBtn = new Button(this);
         fsBtn.setText(isVi ? "Ẩn thanh" : "Hide bar");
-        fsBtn.setTextColor(Color.parseColor("#10B981"));
+        fsBtn.setTextColor(Color.parseColor("#60A5FA"));
         fsBtn.setTextSize(11);
         fsBtn.setAllCaps(false);
-        fsBtn.setBackground(pill(Color.parseColor("#181C26")));
+        fsBtn.setBackground(pill(Color.parseColor("#18181B")));
         fsBtn.setMinHeight(0);
         fsBtn.setMinimumHeight(0);
         fsBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
@@ -90,7 +90,7 @@ public class LocalHubActivity extends Activity {
         root.addView(topBar);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#0B0D12"));
+        webView.setBackgroundColor(Color.parseColor("#09090B"));
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);

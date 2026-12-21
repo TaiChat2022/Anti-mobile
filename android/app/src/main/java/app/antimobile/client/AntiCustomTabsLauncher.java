@@ -85,6 +85,14 @@ public class AntiCustomTabsLauncher {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String queueJson = prefs.getString(KEY_QUEUE, "[]");
         int currentIndex = prefs.getInt(KEY_INDEX, 0);
+        boolean isVi = true;
+        try {
+            String rawState = prefs.getString(KEY_STATE, "");
+            if (!rawState.isEmpty()) {
+                isVi = !"en".equals(new JSONObject(rawState).optString("language", "vi"));
+            }
+        } catch (Exception ignored) {
+        }
 
         CustomTabColorSchemeParams darkParams = new CustomTabColorSchemeParams.Builder()
                 .setToolbarColor(Color.parseColor("#09090B"))
@@ -108,7 +116,12 @@ public class AntiCustomTabsLauncher {
                 nextIntent.setAction("NEXT");
                 nextIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                 PendingIntent nextPi = PendingIntent.getActivity(ctx, 1001, nextIntent, flags);
-                builder.setActionButton(createBoltBitmap(ctx), "Chuyen sang Acc Anti tiep theo", nextPi, true);
+                builder.setActionButton(
+                        createBoltBitmap(ctx),
+                        isVi ? "Chuyển sang tài khoản Anti tiếp theo" : "Switch to next Anti account",
+                        nextPi,
+                        true
+                );
 
                 int limit = Math.min(arr.length(), 4);
                 for (int i = 0; i < limit; i++) {
@@ -116,7 +129,7 @@ public class AntiCustomTabsLauncher {
                     if (item == null) continue;
                     String label = (i + 1) + ". " + item.optString("name", "Account " + (i + 1));
                     if (i == currentIndex) {
-                        label = label + " (Dang mo)";
+                        label = label + (isVi ? " (Đang mở)" : " (Active)");
                     }
                     Intent jumpIntent = new Intent(ctx, MultiAntiSwitchActivity.class);
                     jumpIntent.setAction("JUMP");
@@ -133,12 +146,12 @@ public class AntiCustomTabsLauncher {
                 Uri.parse("https://accounts.google.com/AddSession?continue=https%3A%2F%2Fantigravity.google.com%2F"));
         addGoogleIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent addGooglePi = PendingIntent.getActivity(ctx, 3001, addGoogleIntent, flags);
-        builder.addMenuItem("+ Dang nhap them tai khoan Google", addGooglePi);
+        builder.addMenuItem(isVi ? "+ Đăng nhập thêm tài khoản Google" : "+ Sign in another Google account", addGooglePi);
 
         Intent homeIntent = new Intent(ctx, MainActivity.class);
         homeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent homePi = PendingIntent.getActivity(ctx, 3002, homeIntent, flags);
-        builder.addMenuItem("Chon lai chuoi Multi-Anti", homePi);
+        builder.addMenuItem(isVi ? "Chọn lại chuỗi Multi-Anti" : "Configure Multi-Anti queue", homePi);
 
         CustomTabsIntent customTabsIntent = builder.build();
         customTabsIntent.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

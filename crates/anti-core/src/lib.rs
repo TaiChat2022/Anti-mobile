@@ -5,8 +5,8 @@ pub const OFFICIAL_ANDROID_ARM64_MANIFEST_URL: &str =
     "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/android_arm64.json";
 
 pub const ACCOUNT_COLORS: [&str; 8] = [
-    "#10b981", "#8b5cf6", "#06b6d4", "#f59e0b",
-    "#ec4899", "#14b8a6", "#6366f1", "#22c55e",
+    "#3b82f6", "#8b5cf6", "#ec4899", "#10b981",
+    "#f59e0b", "#06b6d4", "#6366f1", "#ef4444",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +159,16 @@ impl AppState {
             Ok(mut state) => {
                 if state.accounts.is_empty() {
                     state.accounts = Self::default().accounts;
+                }
+                if state
+                    .accounts
+                    .first()
+                    .map(|a| a.color.eq_ignore_ascii_case("#10b981"))
+                    .unwrap_or(false)
+                {
+                    for (i, acc) in state.accounts.iter_mut().enumerate() {
+                        acc.color = ACCOUNT_COLORS[i % ACCOUNT_COLORS.len()].to_string();
+                    }
                 }
                 state
             }

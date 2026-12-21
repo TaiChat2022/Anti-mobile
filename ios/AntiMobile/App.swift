@@ -183,7 +183,7 @@ final class RustBridgeStore: ObservableObject {
             }
             let safari = SFSafariViewController(url: url)
             safari.modalPresentationStyle = .fullScreen
-            safari.preferredBarTintColor = UIColor(red: 11/255, green: 13/255, blue: 18/255, alpha: 1.0)
+            safari.preferredBarTintColor = UIColor(red: 9/255, green: 9/255, blue: 11/255, alpha: 1.0)
             safari.preferredControlTintColor = .white
             top.present(safari, animated: true)
         }
@@ -207,7 +207,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color(hex: "#0B0D12").ignoresSafeArea()
+            Color(hex: "#09090B").ignoresSafeArea()
 
             if let out = store.output {
                 VStack(spacing: 0) {
@@ -285,7 +285,7 @@ struct ContentView: View {
                     .foregroundColor(.white)
                 Text(out.strings.subtitle)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(Color(hex: "#10B981"))
+                    .foregroundColor(Color(hex: "#60A5FA"))
                     .lineLimit(1)
             }
 
@@ -297,20 +297,20 @@ struct ContentView: View {
                     .foregroundColor(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
-                    .background(Color(hex: "#131720"))
+                    .background(Color(hex: "#121216"))
                     .cornerRadius(10)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#232938"), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#27272A"), lineWidth: 1))
             }
 
             Button(action: { store.dispatch(action: ["type": "openAddGoogle"]) }) {
                 Text(out.strings.addGoogleBtn)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(Color(hex: "#14B8A6"))
+                    .foregroundColor(Color(hex: "#38BDF8"))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
-                    .background(Color(hex: "#131720"))
+                    .background(Color(hex: "#121216"))
                     .cornerRadius(10)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#232938"), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#27272A"), lineWidth: 1))
             }
 
             Button(action: {
@@ -322,61 +322,61 @@ struct ContentView: View {
                     email: "slot\(maxSlot + 1)@gmail.com",
                     authUser: maxSlot + 1,
                     pcSyncUrl: "",
-                    color: "#10B981"
+                    color: "#3B82F6"
                 )
             }) {
                 Image(systemName: "plus")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(.white)
                     .frame(width: 32, height: 32)
-                    .background(Color(hex: "#131720"))
+                    .background(Color(hex: "#121216"))
                     .cornerRadius(10)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#232938"), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#27272A"), lineWidth: 1))
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .overlay(Rectangle().frame(height: 1).foregroundColor(Color(hex: "#181C26")), alignment: .bottom)
+        .overlay(Rectangle().frame(height: 1).foregroundColor(Color(hex: "#18181B")), alignment: .bottom)
     }
 
     private func autoBanner(secs: Int, str: UiStringsModel) -> some View {
         HStack {
             Text("\(str.autoOpenPrefix) \(secs)s...")
                 .font(.system(size: 12))
-                .foregroundColor(Color(hex: "#A7F3D0"))
+                .foregroundColor(Color(hex: "#BFDBFE"))
             Spacer()
             Button(str.cancelBtn) { store.cancelCountdown() }
                 .font(.system(size: 12, weight: .semibold))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Color(hex: "#0B0D12"))
+                .background(Color(hex: "#09090B"))
                 .foregroundColor(.white)
                 .cornerRadius(8)
         }
         .padding(10)
-        .background(Color(hex: "#132A24"))
+        .background(Color(hex: "#172554"))
         .cornerRadius(12)
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#10B981").opacity(0.45), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#3B82F6").opacity(0.6), lineWidth: 1))
         .padding(.horizontal, 16)
         .padding(.top, 8)
     }
 
     private func runTargetView(out: DispatchOutput) -> some View {
         HStack(spacing: 4) {
-            targetTab(label: out.strings.targetLocal, active: out.state.runTarget == "local", color: "#10B981") {
+            targetTab(label: out.strings.targetLocal, active: out.state.runTarget == "local", color: "#2563EB") {
                 store.dispatch(action: ["type": "setRunTarget", "target": "local"])
             }
-            targetTab(label: out.strings.targetPcsync, active: out.state.runTarget == "pcsync", color: "#14B8A6") {
+            targetTab(label: out.strings.targetPcsync, active: out.state.runTarget == "pcsync", color: "#8B5CF6") {
                 store.dispatch(action: ["type": "setRunTarget", "target": "pcsync"])
             }
-            targetTab(label: out.strings.targetCloud, active: out.state.runTarget == "cloud", color: "#8B5CF6") {
+            targetTab(label: out.strings.targetCloud, active: out.state.runTarget == "cloud", color: "#DB2777") {
                 store.dispatch(action: ["type": "setRunTarget", "target": "cloud"])
             }
         }
         .padding(4)
-        .background(Color(hex: "#131720"))
+        .background(Color(hex: "#121216"))
         .cornerRadius(14)
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#232938"), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#27272A"), lineWidth: 1))
         .padding(.horizontal, 16)
         .padding(.top, 8)
     }
@@ -397,16 +397,16 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(str.pcsyncGuideTitle)
                 .font(.system(size: 12, weight: .bold))
-                .foregroundColor(Color(hex: "#14B8A6"))
+                .foregroundColor(Color(hex: "#38BDF8"))
             Text(str.pcsyncGuideBody)
                 .font(.system(size: 11))
                 .foregroundColor(Color(hex: "#A1A1AA"))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(11)
-        .background(Color(hex: "#131720"))
+        .background(Color(hex: "#121216"))
         .cornerRadius(14)
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#232938"), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#27272A"), lineWidth: 1))
         .padding(.horizontal, 16)
         .padding(.top, 6)
     }
@@ -417,7 +417,7 @@ struct ContentView: View {
             .foregroundColor(Color(hex: "#FBBF24"))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(11)
-            .background(Color(hex: "#131720"))
+            .background(Color(hex: "#121216"))
             .cornerRadius(14)
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#F59E0B").opacity(0.4), lineWidth: 1))
             .padding(.horizontal, 16)
@@ -441,7 +441,7 @@ struct ContentView: View {
                 Button(action: { store.dispatch(action: ["type": "jumpMulti", "delta": -1]) }) {
                     Image(systemName: "chevron.left")
                         .frame(width: 36, height: 36)
-                        .background(Color(hex: "#0B0D12"))
+                        .background(Color(hex: "#09090B"))
                         .foregroundColor(.white)
                         .cornerRadius(10)
                 }
@@ -458,7 +458,7 @@ struct ContentView: View {
                 Button(action: { store.dispatch(action: ["type": "jumpMulti", "delta": 0]) }) {
                     Image(systemName: "arrow.clockwise")
                         .frame(width: 36, height: 36)
-                        .background(Color(hex: "#0B0D12"))
+                        .background(Color(hex: "#09090B"))
                         .foregroundColor(.white)
                         .cornerRadius(10)
                 }
@@ -467,7 +467,7 @@ struct ContentView: View {
             if store.copiedToast {
                 Text("✓ Clipboard")
                     .font(.system(size: 11))
-                    .foregroundColor(Color(hex: "#10B981"))
+                    .foregroundColor(Color(hex: "#34D399"))
             }
         }
         .padding(12)
@@ -486,7 +486,7 @@ struct ContentView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(out.state.mode == "single" ? Color(hex: "#232938") : Color.clear)
+                        .background(out.state.mode == "single" ? Color(hex: "#27272A") : Color.clear)
                         .foregroundColor(out.state.mode == "single" ? .white : Color(hex: "#A1A1AA"))
                         .cornerRadius(10)
                 }
@@ -502,16 +502,16 @@ struct ContentView: View {
                 }
             }
             .padding(4)
-            .background(Color(hex: "#131720"))
+            .background(Color(hex: "#121216"))
             .cornerRadius(14)
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#232938"), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#27272A"), lineWidth: 1))
 
             HStack {
                 Button(store.showPromptBox ? out.strings.promptHide : out.strings.promptShow) {
                     store.showPromptBox.toggle()
                 }
                 .font(.system(size: 11))
-                .foregroundColor(Color(hex: "#14B8A6"))
+                .foregroundColor(Color(hex: "#38BDF8"))
 
                 Spacer()
 
@@ -534,9 +534,9 @@ struct ContentView: View {
                 ))
                 .font(.system(size: 12))
                 .padding(10)
-                .background(Color(hex: "#131720"))
+                .background(Color(hex: "#121216"))
                 .cornerRadius(12)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#232938"), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#27272A"), lineWidth: 1))
             }
         }
         .padding(.horizontal, 16)
@@ -554,7 +554,7 @@ struct ContentView: View {
                     store.dispatch(action: ["type": "clearMulti"])
                 }
                 .font(.system(size: 12))
-                .foregroundColor(Color(hex: "#14B8A6"))
+                .foregroundColor(Color(hex: "#38BDF8"))
             }
         }
         .padding(.horizontal, 16)
@@ -588,7 +588,7 @@ struct ContentView: View {
                                     .foregroundColor(Color(hex: "#A1A1AA"))
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(Color(hex: "#232938"))
+                                    .background(Color(hex: "#27272A"))
                                     .cornerRadius(6)
                             }
                             Text(acc.email.isEmpty ? "antigravity.google.com" : acc.email)
@@ -607,14 +607,14 @@ struct ContentView: View {
                         .foregroundColor(Color(hex: "#A1A1AA"))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 6)
-                        .background(Color(hex: "#0B0D12"))
+                        .background(Color(hex: "#09090B"))
                         .cornerRadius(10)
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#232938"), lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#27272A"), lineWidth: 1))
                     }
                     .padding(12)
-                    .background(selected ? Color(hex: "#132A24") : Color(hex: "#131720"))
+                    .background(selected ? Color(hex: "#172554") : Color(hex: "#121216"))
                     .cornerRadius(16)
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? Color(hex: "#10B981") : Color(hex: "#232938"), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? Color(hex: "#3B82F6") : Color(hex: "#27272A"), lineWidth: 1))
                     .onTapGesture {
                         store.dispatch(action: ["type": "tapAccount", "id": acc.id])
                     }
@@ -626,9 +626,9 @@ struct ContentView: View {
                         .foregroundColor(Color(hex: "#A1A1AA"))
                         .frame(maxWidth: .infinity)
                         .padding(12)
-                        .background(Color(hex: "#131720").opacity(0.6))
+                        .background(Color(hex: "#121216").opacity(0.6))
                         .cornerRadius(14)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#232938"), style: StrokeStyle(lineWidth: 1, dash: [5])))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#27272A"), style: StrokeStyle(lineWidth: 1, dash: [5])))
                 }
 
                 Text(out.strings.companionDisclaimer)
@@ -655,14 +655,14 @@ struct ContentView: View {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
-                    .background(LinearGradient(colors: [Color(hex: "#10B981"), Color(hex: "#8B5CF6")], startPoint: .leading, endPoint: .trailing))
+                    .background(LinearGradient(colors: [Color(hex: "#3B82F6"), Color(hex: "#8B5CF6"), Color(hex: "#EC4899")], startPoint: .leading, endPoint: .trailing))
                     .cornerRadius(12)
             }
         }
         .padding(12)
-        .background(Color(hex: "#131720"))
+        .background(Color(hex: "#121216"))
         .cornerRadius(16)
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: "#232938"), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: "#27272A"), lineWidth: 1))
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
     }

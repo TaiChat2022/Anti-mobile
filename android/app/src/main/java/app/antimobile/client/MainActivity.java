@@ -32,17 +32,19 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.parseColor("#0B0D12");
-    private static final int CARD = Color.parseColor("#131720");
-    private static final int CARD_SELECTED = Color.parseColor("#132A24");
-    private static final int BORDER = Color.parseColor("#232938");
-    private static final int BORDER_SELECTED = Color.parseColor("#10B981");
+    private static final int BG = Color.parseColor("#09090B");
+    private static final int CARD = Color.parseColor("#121216");
+    private static final int CARD_SELECTED = Color.parseColor("#172554");
+    private static final int BORDER = Color.parseColor("#27272A");
+    private static final int BORDER_SELECTED = Color.parseColor("#3B82F6");
     private static final int TEXT = Color.parseColor("#F4F4F5");
     private static final int MUTED = Color.parseColor("#A1A1AA");
     private static final int DIM = Color.parseColor("#71717A");
-    private static final int EMERALD = Color.parseColor("#10B981");
+    private static final int BLUE = Color.parseColor("#2563EB");
+    private static final int SKY = Color.parseColor("#38BDF8");
     private static final int VIOLET = Color.parseColor("#8B5CF6");
-    private static final int TEAL = Color.parseColor("#14B8A6");
+    private static final int PINK = Color.parseColor("#DB2777");
+    private static final int GREEN_OK = Color.parseColor("#34D399");
 
     private LinearLayout rootLayout;
     private LinearLayout dynamicBody;
@@ -245,7 +247,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         TextView sub = new TextView(this);
         sub.setText(str.optString("subtitle"));
-        sub.setTextColor(EMERALD);
+        sub.setTextColor(Color.parseColor("#60A5FA"));
         sub.setTextSize(10);
         brandCol.addView(title);
         brandCol.addView(sub);
@@ -270,7 +272,7 @@ public class MainActivity extends Activity {
 
         Button addGoogle = new Button(this);
         addGoogle.setText(str.optString("addGoogleBtn", "+ Google"));
-        addGoogle.setTextColor(TEAL);
+        addGoogle.setTextColor(SKY);
         addGoogle.setTextSize(11);
         addGoogle.setAllCaps(false);
         addGoogle.setBackground(rounded(CARD, BORDER, 10));
@@ -304,7 +306,7 @@ public class MainActivity extends Activity {
             LinearLayout ab = new LinearLayout(this);
             ab.setOrientation(LinearLayout.HORIZONTAL);
             ab.setGravity(Gravity.CENTER_VERTICAL);
-            ab.setBackground(rounded(CARD_SELECTED, EMERALD, 14));
+            ab.setBackground(rounded(CARD_SELECTED, BORDER_SELECTED, 14));
             ab.setPadding(dp(12), dp(8), dp(12), dp(8));
             LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -339,11 +341,11 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         trLp.setMargins(dp(16), dp(4), dp(16), dp(6));
 
-        addTargetBtn(targetRow, str.optString("targetLocal"), "local".equals(runTarget), EMERALD,
+        addTargetBtn(targetRow, str.optString("targetLocal"), "local".equals(runTarget), BLUE,
                 () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"local\"}"));
-        addTargetBtn(targetRow, str.optString("targetPcsync"), "pcsync".equals(runTarget), TEAL,
+        addTargetBtn(targetRow, str.optString("targetPcsync"), "pcsync".equals(runTarget), VIOLET,
                 () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"pcsync\"}"));
-        addTargetBtn(targetRow, str.optString("targetCloud"), "cloud".equals(runTarget), VIOLET,
+        addTargetBtn(targetRow, str.optString("targetCloud"), "cloud".equals(runTarget), PINK,
                 () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"cloud\"}"));
         dynamicBody.addView(targetRow, trLp);
 
@@ -355,7 +357,7 @@ public class MainActivity extends Activity {
             LinearLayout lc = new LinearLayout(this);
             lc.setOrientation(LinearLayout.HORIZONTAL);
             lc.setGravity(Gravity.CENTER_VERTICAL);
-            lc.setBackground(rounded(CARD, installed ? EMERALD : BORDER, 14));
+            lc.setBackground(rounded(CARD, installed ? BORDER_SELECTED : BORDER, 14));
             lc.setPadding(dp(12), dp(10), dp(12), dp(10));
             LinearLayout.LayoutParams lcLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -372,7 +374,7 @@ public class MainActivity extends Activity {
             lcSub.setText(installed
                     ? str.optString("localInstalledPrefix") + " v" + (ver.isEmpty() ? "latest" : ver)
                     : str.optString("localNotInstalled"));
-            lcSub.setTextColor(installed ? EMERALD : MUTED);
+            lcSub.setTextColor(installed ? GREEN_OK : MUTED);
             lcSub.setTextSize(11);
             lcMeta.addView(lcTitle);
             lcMeta.addView(lcSub);
@@ -384,7 +386,7 @@ public class MainActivity extends Activity {
             upBtn.setTextSize(11);
             upBtn.setTypeface(Typeface.DEFAULT_BOLD);
             upBtn.setAllCaps(false);
-            upBtn.setBackground(rounded(EMERALD, 0, 10));
+            upBtn.setBackground(rounded(BLUE, 0, 10));
             upBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
             upBtn.setMinHeight(0);
             upBtn.setMinimumHeight(0);
@@ -402,7 +404,7 @@ public class MainActivity extends Activity {
 
             TextView pcT = new TextView(this);
             pcT.setText(str.optString("pcsyncGuideTitle"));
-            pcT.setTextColor(TEAL);
+            pcT.setTextColor(SKY);
             pcT.setTextSize(12);
             pcT.setTypeface(Typeface.DEFAULT_BOLD);
             TextView pcB = new TextView(this);
@@ -500,7 +502,7 @@ public class MainActivity extends Activity {
         btnSingle.setTextSize(12);
         btnSingle.setTypeface(Typeface.DEFAULT_BOLD);
         btnSingle.setTextColor(!isMulti ? Color.WHITE : MUTED);
-        btnSingle.setBackground(rounded(!isMulti ? Color.parseColor("#232938") : Color.TRANSPARENT, 0, 10));
+        btnSingle.setBackground(rounded(!isMulti ? Color.parseColor("#27272A") : Color.TRANSPARENT, 0, 10));
         btnSingle.setMinHeight(0);
         btnSingle.setMinimumHeight(0);
         btnSingle.setPadding(0, dp(8), 0, dp(8));
@@ -529,7 +531,7 @@ public class MainActivity extends Activity {
 
         TextView promptBtn = new TextView(this);
         promptBtn.setText(showPromptBox ? str.optString("promptHide") : str.optString("promptShow"));
-        promptBtn.setTextColor(TEAL);
+        promptBtn.setTextColor(SKY);
         promptBtn.setTextSize(11);
         promptBtn.setOnClickListener(v -> {
             showPromptBox = !showPromptBox;
@@ -589,7 +591,7 @@ public class MainActivity extends Activity {
         if (isMulti && multiOrder != null && multiOrder.length() > 0) {
             TextView clr = new TextView(this);
             clr.setText(str.optString("clearSelection") + " (" + multiOrder.length() + ")");
-            clr.setTextColor(TEAL);
+            clr.setTextColor(SKY);
             clr.setTextSize(12);
             clr.setOnClickListener(v -> dispatch("{\"type\":\"clearMulti\"}"));
             hintRow.addView(clr);
@@ -610,7 +612,7 @@ public class MainActivity extends Activity {
                 String name = acc.optString("name");
                 String email = acc.optString("email");
                 int authUser = acc.optInt("authUser", 0);
-                String colorHex = acc.optString("color", "#10B981");
+                String colorHex = acc.optString("color", "#3B82F6");
 
                 int orderPos = -1;
                 if (isMulti && multiOrder != null) {
@@ -638,7 +640,7 @@ public class MainActivity extends Activity {
                 avatar.setTextSize(14);
                 avatar.setTypeface(Typeface.DEFAULT_BOLD);
                 avatar.setGravity(Gravity.CENTER);
-                int avColor = EMERALD;
+                int avColor = BLUE;
                 try { avColor = Color.parseColor(colorHex); } catch (Exception ignored) {}
                 avatar.setBackground(rounded(avColor, 0, 12));
                 LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(40), dp(40));
@@ -666,7 +668,7 @@ public class MainActivity extends Activity {
                 slotTv.setTextColor(MUTED);
                 slotTv.setTextSize(10);
                 slotTv.setTypeface(Typeface.MONOSPACE);
-                slotTv.setBackground(rounded(Color.parseColor("#232938"), 0, 6));
+                slotTv.setBackground(rounded(Color.parseColor("#27272A"), 0, 6));
                 slotTv.setPadding(dp(6), dp(2), dp(6), dp(2));
                 LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -757,7 +759,12 @@ public class MainActivity extends Activity {
             launchBtn.setTextSize(13);
             launchBtn.setTypeface(Typeface.DEFAULT_BOLD);
             launchBtn.setAllCaps(false);
-            launchBtn.setBackground(rounded(EMERALD, 0, 12));
+            GradientDrawable launchGrad = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Color.parseColor("#3B82F6"), Color.parseColor("#8B5CF6"), Color.parseColor("#EC4899")}
+            );
+            launchGrad.setCornerRadius(dp(12));
+            launchBtn.setBackground(launchGrad);
             launchBtn.setPadding(0, dp(12), 0, dp(12));
             launchBtn.setMinHeight(0);
             launchBtn.setMinimumHeight(0);
