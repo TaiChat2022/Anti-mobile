@@ -47,7 +47,7 @@ export const ServerConnect: React.FC<ServerConnectProps> = ({ initialError, onCo
       onConnected();
     } catch {
       setError(
-        `Không kết nối được tới ${target}. Hãy kiểm tra máy tính đang chạy Anti-Mobile và cùng Wi-Fi / Tailscale.`
+        `Không kết nối được tới ${target}. Hãy kiểm tra máy tính đang chạy Anti-Mobile và cùng Wi-Fi / Cloudflare Tunnel.`
       );
     } finally {
       setChecking(false);
@@ -138,8 +138,8 @@ export const ServerConnect: React.FC<ServerConnectProps> = ({ initialError, onCo
             <Wifi className="w-3.5 h-3.5 text-emerald-400" />
             <span>Hướng dẫn 2 bước</span>
           </div>
-          <p>1. Mở <strong className="text-zinc-200">Anti-Mobile-Windows-x64.exe</strong> trên PC.</p>
-          <p>2. Nhập dòng <span className="font-mono text-sky-400">Mobile: http://...</span> (hoặc link Tailscale) rồi chọn tài khoản Antigravity để dùng.</p>
+          <p>1. Chạy <strong className="text-zinc-200">start-windows.bat</strong> (hoặc <span className="font-mono text-zinc-300">npm start</span>) trên máy đang mở Antigravity.</p>
+          <p>2. Nhập dòng <span className="font-mono text-sky-400">Mobile: http://...</span> (hoặc link Cloudflare Tunnel) rồi chọn tài khoản Antigravity để dùng.</p>
         </div>
       </div>
     </div>

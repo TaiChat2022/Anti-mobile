@@ -5,12 +5,9 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const RUNTIME_BASE = typeof __dirname !== 'undefined'
-  ? __dirname
-  : path.dirname(fileURLToPath(import.meta.url));
-export const ROOT_DIR = path.resolve(RUNTIME_BASE, '..');
-const RUNTIME_DIR = process.pkg ? path.dirname(process.execPath) : ROOT_DIR;
-export const DATA_DIR = path.join(RUNTIME_DIR, 'data');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+export const ROOT_DIR = path.resolve(__dirname, '..');
+export const DATA_DIR = path.join(ROOT_DIR, 'data');
 export const CONFIG_PATH = path.join(DATA_DIR, 'config.json');
 
 const DEFAULT_CONFIG = {

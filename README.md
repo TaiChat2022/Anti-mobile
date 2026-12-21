@@ -9,21 +9,17 @@
   </p>
 
   <p>
-    <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-Windows-x64.exe">
-      <img src="assets/btn-windows.svg" height="62" alt="Tải Windows (.exe)" />
-    </a>
-    &nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-Android.apk">
       <img src="assets/btn-android.svg" height="62" alt="Tải Android (.apk)" />
     </a>
-    &nbsp;
+    &nbsp;&nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-iOS-Unsigned.ipa">
       <img src="assets/btn-ios.svg" height="62" alt="Tải iOS (.ipa)" />
     </a>
   </p>
 
   <p>
-    <a href="https://github.com/TaiChat2022/Anti-mobile/releases">📦 GitHub Releases (.exe / .apk / .ipa)</a>
+    <a href="https://github.com/TaiChat2022/Anti-mobile/releases">📦 GitHub Releases (.apk / .ipa)</a>
     &nbsp;•&nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/archive/refs/heads/main.zip">⬇️ Source (.zip)</a>
     &nbsp;•&nbsp;
@@ -41,23 +37,16 @@
 - **Chọn 1 tài khoản hoặc Multi-Anti (Liên tiếp)**:
   - **1 Tài khoản**: Chạm vào bất kỳ profile nào để mở ngay Antigravity.
   - **Multi-Anti (Liên tiếp)**: Chạm chọn nhiều tài khoản theo thứ tự (`1 -> 2 -> 3...`), chuyển qua lại nhanh bằng thanh pill trên cùng hoặc chạy tự động liên tiếp (**Auto-Failover** khi hết quota, **Chạy lần lượt tất cả**, hoặc **Pipeline**).
-- **Hỗ trợ mọi nền tảng (Free 100%)**:
-  - **Windows (`.exe`)**: File chạy độc lập `Anti-Mobile-Windows-x64.exe` không cần cài Node.js.
+- **Hỗ trợ mọi thiết bị di động (Free 100%)**:
   - **Android (`.apk`)**: Cài trực tiếp file `Anti-Mobile-Android.apk` hoặc cài qua Chrome (PWA).
   - **iOS (`.ipa` & PWA)**: Cài `Anti-Mobile-iOS-Unsigned.ipa` qua AltStore/Sideloadly, hoặc mở Safari → Share → **Add to Home Screen** (không cần Apple Developer).
-- **Kết nối nhanh bằng mã QR**: Mở server trên PC, quét QR bằng camera điện thoại là dùng ngay.
+- **Kết nối nhanh bằng mã QR**: Mở bridge trên máy đang chạy Antigravity, quét QR bằng camera điện thoại là dùng ngay.
 
 ---
 
 ## Cài đặt & Chạy nhanh / Quick Start
 
-### Cách 1: Dùng file đóng gói sẵn (Khuyên dùng)
-1. Tải **`Anti-Mobile-Windows-x64.exe`** trên PC và mở lên (máy tính cần đã cài sẵn `agy` CLI).
-2. Trên điện thoại:
-   - **Android**: Tải và cài **`Anti-Mobile-Android.apk`**, mở app và nhập địa chỉ `http://<IP-PC>:4500`.
-   - **iOS**: Cài **`Anti-Mobile-iOS-Unsigned.ipa`** (qua AltStore/Sideloadly) **hoặc** quét mã QR bằng Camera → mở Safari → **Share → Add to Home Screen**.
-
-### Cách 2: Chạy từ mã nguồn (Windows / macOS / Linux)
+### Bước 1: Chạy Bridge trên máy đang cài Antigravity
 - Yêu cầu [Node.js](https://nodejs.org/) `>= 18` và [Google Antigravity CLI (`agy`)](https://antigravity.google/).
 - **Windows**: Double-click **`start-windows.bat`**.
 - **macOS / Linux**:
@@ -65,6 +54,10 @@
   chmod +x start-mac-linux.sh
   ./start-mac-linux.sh
   ```
+
+### Bước 2: Mở trên điện thoại (Android & iOS)
+- **Android**: Tải và cài **`Anti-Mobile-Android.apk`**, mở app và nhập địa chỉ `http://<IP-PC>:4500` (hoặc cài bản PWA qua Chrome).
+- **iOS**: Cài **`Anti-Mobile-iOS-Unsigned.ipa`** (qua AltStore/Sideloadly) **hoặc** quét mã QR bằng Camera → mở Safari → **Share → Add to Home Screen**.
 
 ---
 
