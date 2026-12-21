@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Save, Plus, Trash2, FolderCog } from 'lucide-react';
 import { AppConfig } from '../types';
+import { apiFetch } from '../lib/api';
 
 interface SettingsModalProps {
   open: boolean;
@@ -16,7 +17,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onS
   useEffect(() => {
     if (!open) return;
     setMsg('');
-    fetch('/api/config', { credentials: 'include' })
+    apiFetch('/api/config')
       .then((r) => r.json())
       .then((d) => setConfig(d))
       .catch(() => {});
@@ -28,10 +29,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onS
     setSaving(true);
     setMsg('');
     try {
-      const res = await fetch('/api/config', {
+      const res = await apiFetch('/api/config', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify(config)
       });
       if (res.ok) {

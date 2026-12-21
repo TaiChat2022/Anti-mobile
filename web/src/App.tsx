@@ -5,9 +5,13 @@ import { AccountLauncher } from './components/AccountLauncher';
 import { AntiViewport } from './components/AntiViewport';
 import { QrConnectModal } from './components/QrConnectModal';
 import { SettingsModal } from './components/SettingsModal';
+import { ServerConnect } from './components/ServerConnect';
+import { apiFetch, getServerUrl, isNativeApp } from './lib/api';
 
 export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [needsServer, setNeedsServer] = useState<boolean>(() => isNativeApp() && !getServerUrl());
+  const [connectError, setConnectError] = useState('');
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
 
@@ -22,11 +26,16 @@ export function App() {
 
   const fetchHealth = useCallback(async () => {
     try {
-      const res = await fetch('/api/health', { credentials: 'include' });
+      const res = await apiFetch('/api/health');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: HealthResponse = await res.json();
       setHealth(data);
+      setNeedsServer(false);
+      setConnectError('');
       return data;
     } catch {
+      setNeedsServer(true);
+      setConnectError('Không thể kết nối tới Anti-Mobile Bridge Server.');
       return null;
     }
   }, []);
@@ -34,7 +43,7 @@ export function App() {
   const fetchProfiles = useCallback(async () => {
     setLoadingProfiles(true);
     try {
-      const res = await fetch('/api/profiles', { credentials: 'include' });
+      const res = await apiFetch('/api/profiles');
       if (res.ok) {
         const data = await res.json();
         setProfiles(Array.isArray(data.profiles) ? data.profiles : []);
@@ -47,12 +56,29 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (needsServer) return;
     fetchHealth().then((h) => {
       if (h && (!h.pinRequired || h.authenticated)) {
         fetchProfiles();
       }
     });
-  }, [fetchHealth, fetchProfiles]);
+  }, [needsServer, fetchHealth, fetchProfiles]);
+
+  if (needsServer) {
+    return (
+      <ServerConnect
+        initialError={connectError}
+        onConnected={() => {
+          setNeedsServer(false);
+          fetchHealth().then((h) => {
+            if (h && (!h.pinRequired || h.authenticated)) {
+              fetchProfiles();
+            }
+          });
+        }}
+      />
+    );
+  }
 
   if (!health) {
     return (
@@ -96,6 +122,7 @@ export function App() {
         onRefresh={fetchProfiles}
         onOpenQr={() => setQrOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onChangeServer={() => setNeedsServer(true)}
         onLaunch={(selectedIds, mode, engine) =>
           setSession({ selectedIds, mode, engine })
         }

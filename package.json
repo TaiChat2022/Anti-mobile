@@ -9,6 +9,7 @@
     "dev:web": "npm --prefix web run dev",
     "dev": "concurrently \"npm run server\" \"npm run dev:web\"",
     "build": "npm --prefix web run build",
+    "build:bundle": "node scripts/build-exe.mjs",
     "start": "node server/index.mjs",
     "cap:sync": "npm run build && npx cap sync"
   },
@@ -32,6 +33,7 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "esbuild": "^0.25.0"
   }
 }

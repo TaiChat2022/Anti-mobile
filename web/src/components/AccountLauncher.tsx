@@ -9,9 +9,11 @@ import {
   MonitorSmartphone,
   Sparkles,
   ChevronRight,
-  Gauge
+  Gauge,
+  Server
 } from 'lucide-react';
 import { EngineType, LaunchMode, Profile } from '../types';
+import { apiFetch } from '../lib/api';
 
 interface AccountLauncherProps {
   profiles: Profile[];
@@ -19,6 +21,7 @@ interface AccountLauncherProps {
   onRefresh: () => void;
   onOpenQr: () => void;
   onOpenSettings: () => void;
+  onChangeServer: () => void;
   onLaunch: (selectedIds: string[], mode: LaunchMode, engine: EngineType) => void;
 }
 
@@ -28,6 +31,7 @@ export const AccountLauncher: React.FC<AccountLauncherProps> = ({
   onRefresh,
   onOpenQr,
   onOpenSettings,
+  onChangeServer,
   onLaunch
 }) => {
   const [mode, setMode] = useState<LaunchMode>('single');
@@ -54,9 +58,7 @@ export const AccountLauncher: React.FC<AccountLauncherProps> = ({
     e.stopPropagation();
     setCheckingUsageId(profile.id);
     try {
-      const res = await fetch(`/api/profiles/${encodeURIComponent(profile.id)}/usage`, {
-        credentials: 'include'
-      });
+      const res = await apiFetch(`/api/profiles/${encodeURIComponent(profile.id)}/usage`);
       const data = await res.json();
       setUsageModal({
         name: profile.name,
@@ -100,6 +102,13 @@ export const AccountLauncher: React.FC<AccountLauncherProps> = ({
             title="Kết nối QR"
           >
             <QrCode className="w-4 h-4" />
+          </button>
+          <button
+            onClick={onChangeServer}
+            className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 active:scale-95 transition"
+            title="Đổi Server"
+          >
+            <Server className="w-4 h-4" />
           </button>
           <button
             onClick={onOpenSettings}

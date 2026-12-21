@@ -9,6 +9,7 @@ import { listProfiles, runAgyCommand } from './profiles.mjs';
 import { HubManager, attachHubProxy } from './hubManager.mjs';
 import { handleSingleStream, handleSequenceStream } from './streamRunner.mjs';
 import { createAuthCheck, isPinEnabled, requireAuthMiddleware } from './auth.mjs';
+import { EMBEDDED_WEB } from './embeddedWeb.mjs';
 
 let currentConfig = loadConfig();
 const hubManager = new HubManager();
@@ -213,13 +214,22 @@ app.post('/api/sequence/run', requireAuth, async (req, res) => {
 const httpServer = http.createServer(app);
 attachHubProxy(app, httpServer, hubManager, authCheck);
 
-// Serve built PWA frontend
+// Serve built PWA frontend (disk first, then embedded bundle for standalone .exe)
 const webDistDir = path.join(ROOT_DIR, 'web', 'dist');
 if (fs.existsSync(webDistDir)) {
   app.use(express.static(webDistDir));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/hub')) return next();
     res.sendFile(path.join(webDistDir, 'index.html'));
+  });
+} else if (EMBEDDED_WEB) {
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/hub')) return next();
+    const reqPath = req.path === '/' ? '/index.html' : req.path;
+    const asset = EMBEDDED_WEB[reqPath] || EMBEDDED_WEB['/index.html'];
+    if (!asset) return next();
+    res.setHeader('Content-Type', asset.mime);
+    return res.send(Buffer.from(asset.data, 'base64'));
   });
 } else {
   app.get('/', (_req, res) => {

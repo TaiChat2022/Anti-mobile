@@ -13,6 +13,7 @@ import {
   Layers
 } from 'lucide-react';
 import { EngineType, LaunchMode, ModelOption, Profile, SequenceStrategy } from '../types';
+import { apiFetch, apiUrl } from '../lib/api';
 
 interface AntiViewportProps {
   profiles: Profile[];
@@ -75,10 +76,9 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
       setHubReady(false);
       setHubError('');
       try {
-        const res = await fetch(`/api/profiles/${encodeURIComponent(activeProfile.id)}/hub/start`, {
+        const res = await apiFetch(`/api/profiles/${encodeURIComponent(activeProfile.id)}/hub/start`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
           body: JSON.stringify({})
         });
         const data = await res.json();
@@ -105,7 +105,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
   // Fetch models when in Stream engine
   useEffect(() => {
     if (engine !== 'stream' || !activeProfile) return;
-    fetch(`/api/profiles/${encodeURIComponent(activeProfile.id)}/models`, { credentials: 'include' })
+    apiFetch(`/api/profiles/${encodeURIComponent(activeProfile.id)}/models`)
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d.models) && d.models.length > 0) {
@@ -172,10 +172,9 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     let currentAssistantId = '';
 
     try {
-      const res = await fetch(endpoint, {
+      const res = await apiFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         signal: controller.signal,
         body: JSON.stringify(payload)
       });
@@ -380,14 +379,14 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
             <>
               <iframe
                 key={`${activeProfile.id}-${iframeKey}`}
-                src={`/hub/${encodeURIComponent(activeProfile.id)}/`}
+                src={apiUrl(`/hub/${encodeURIComponent(activeProfile.id)}/`, true)}
                 title={`Antigravity Hub - ${activeProfile.name}`}
                 className="w-full h-full border-0 bg-zinc-950"
                 allow="clipboard-read; clipboard-write; microphone"
               />
               {!zenMode && (
                 <a
-                  href={`/hub/${encodeURIComponent(activeProfile.id)}/`}
+                  href={apiUrl(`/hub/${encodeURIComponent(activeProfile.id)}/`, true)}
                   target="_blank"
                   rel="noreferrer"
                   className="fixed bottom-4 right-4 z-30 p-2.5 rounded-full bg-zinc-900/85 border border-zinc-700 text-zinc-200 shadow-lg"

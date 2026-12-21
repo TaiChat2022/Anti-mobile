@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Copy, Check, Smartphone, Globe } from 'lucide-react';
+import { apiFetch } from '../lib/api';
 
 interface QrConnectModalProps {
   open: boolean;
@@ -12,7 +13,7 @@ export const QrConnectModal: React.FC<QrConnectModalProps> = ({ open, onClose })
 
   useEffect(() => {
     if (!open) return;
-    fetch('/api/qr', { credentials: 'include' })
+    apiFetch('/api/qr')
       .then((r) => r.json())
       .then((d) => setData(d))
       .catch(() => {});
