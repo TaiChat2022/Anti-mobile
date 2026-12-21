@@ -1,0 +1,26 @@
+name: AntiMobile
+options:
+  bundleIdPrefix: app.antimobile
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  AntiMobile:
+    type: application
+    platform: iOS
+    sources:
+      - path: AntiMobile
+        excludes:
+          - www
+    resources:
+      - path: AntiMobile/www
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.antimobile.client
+        MARKETING_VERSION: "2.1.0"
+        CURRENT_PROJECT_VERSION: "210"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Anti-Mobile"
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: "5.0"

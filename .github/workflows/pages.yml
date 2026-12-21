@@ -1,4 +1,4 @@
-name: Deploy Anti-Mobile PWA to GitHub Pages
+name: Deploy Anti-Mobile Pure Rust PWA to GitHub Pages
 
 on:
   push:
@@ -24,14 +24,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: '22'
+          targets: wasm32-unknown-unknown
 
-      - name: Build Mobile PWA
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - name: Build Pure Rust WebAssembly PWA
         run: |
-          npm --prefix web ci
-          npm --prefix web run build
+          cd crates/anti-wasm
+          trunk build --release --public-url ./ --dist ../../dist
 
       - uses: actions/configure-pages@v5
         with:
@@ -39,7 +45,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web/dist
+          path: dist
 
       - id: deployment
         uses: actions/deploy-pages@v4

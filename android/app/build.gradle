@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace "app.antimobile.client"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "app.antimobile.client"
+        minSdk 26
+        targetSdk 35
+        versionCode 210
+        versionName "2.1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.webkit:webkit:1.12.1"
+    implementation "androidx.browser:browser:1.8.0"
+}

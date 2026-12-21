@@ -1,4 +1,4 @@
-name: Build & Release Anti-Mobile (Android APK & iOS IPA)
+name: Build & Release Anti-Mobile (Pure Rust Android APK & iOS IPA)
 
 on:
   push:
@@ -7,43 +7,56 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.0.0)'
+        description: 'Release tag (e.g. v2.1.0)'
         required: false
-        default: 'v2.0.0'
+        default: 'v2.1.0'
 
 permissions:
   contents: write
 
 jobs:
   build-android:
-    name: Build Android (.apk)
+    name: Build Android (.apk) — Pure Rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: '22'
+          targets: wasm32-unknown-unknown, aarch64-linux-android, x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk,cargo-ndk
 
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Build web app
-        run: |
-          npm --prefix web ci
-          npm run build
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
 
-      - name: Add Capacitor Android, inject Custom Tabs plugin & build APK
+      - name: Run Rust unit tests
+        run: cargo test -p anti-core
+
+      - name: Build Rust WebAssembly UI
         run: |
-          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/browser@7
-          npx cap add android
-          npx cap sync android
-          node scripts/inject-android-customtabs.mjs
+          cd crates/anti-wasm
+          trunk build --release --public-url ./ --dist ../../android/app/src/main/assets/www
+
+      - name: Build Rust Native JNI (.so)
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build --release -p anti-jni
+
+      - name: Build Android APK
+        run: |
           cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          gradle assembleDebug
           cd ..
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk dist/Anti-Mobile-Android.apk
@@ -54,33 +67,36 @@ jobs:
           path: dist/Anti-Mobile-Android.apk
 
   build-ios:
-    name: Build iOS (.ipa unsigned)
+    name: Build iOS (.ipa unsigned) — Pure Rust
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: '22'
+          targets: wasm32-unknown-unknown, aarch64-apple-ios
 
-      - name: Build web app
-        run: |
-          npm --prefix web ci
-          npm run build
+      - uses: Swatinem/rust-cache@v2
 
-      - name: Add Capacitor iOS & build unsigned IPA
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - name: Verify Rust core for iOS ARM64 & build WASM UI
         run: |
-          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor/browser@7
-          npx cap add ios
-          npx cap sync ios
-          if [ -d "ios/App/App.xcworkspace" ]; then
-            xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build
-          else
-            xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build
-          fi
-          mkdir -p dist Payload
-          cp -R ios/build/Build/Products/Release-iphoneos/App.app Payload/App.app
-          zip -r dist/Anti-Mobile-iOS-Unsigned.ipa Payload
+          cargo check --release --target aarch64-apple-ios -p anti-core
+          cd crates/anti-wasm
+          trunk build --release --public-url ./ --dist ../../ios/AntiMobile/www
+
+      - name: Generate Xcode project & build unsigned IPA
+        run: |
+          which xcodegen || brew install xcodegen
+          cd ios
+          xcodegen generate
+          xcodebuild -project AntiMobile.xcodeproj -scheme AntiMobile -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" AD_HOC_CODE_SIGNING_ALLOWED=YES build
+          mkdir -p ../dist Payload
+          cp -R build/Build/Products/Release-iphoneos/AntiMobile.app Payload/AntiMobile.app
+          zip -r ../dist/Anti-Mobile-iOS-Unsigned.ipa Payload
           rm -rf Payload
 
       - uses: actions/upload-artifact@v4
@@ -104,14 +120,14 @@ jobs:
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
             echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           else
-            echo "name=${{ github.event.inputs.tag || 'v2.0.0' }}" >> "$GITHUB_OUTPUT"
+            echo "name=${{ github.event.inputs.tag || 'v2.1.0' }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
-          name: Anti-Mobile ${{ steps.tag.outputs.name }}
+          name: Anti-Mobile ${{ steps.tag.outputs.name }} (Pure Rust)
           draft: false
           prerelease: false
           generate_release_notes: true
