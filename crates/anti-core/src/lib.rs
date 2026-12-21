@@ -181,9 +181,10 @@ impl AppState {
                         acc.email.clear();
                     }
                 }
+                let accounts_ref = &state.accounts;
                 state
                     .multi_order
-                    .retain(|id| state.accounts.iter().any(|a| &a.id == id));
+                    .retain(|id| accounts_ref.iter().any(|a| &a.id == id));
                 if state
                     .accounts
                     .first()
@@ -662,7 +663,7 @@ pub fn dispatch_action(state_json: &str, action_json: &str) -> String {
         UiAction::ImportEmails { emails } => {
             for raw in emails {
                 for token in raw.split(|c: char| c.is_whitespace() || c == ',' || c == ';') {
-                    let em = token.trim().trim_matches(|c| c == '<' || c == '>' || c == '"' || c == '\'');
+                    let em = token.trim().trim_matches(&['<', '>', '"', '\''][..]);
                     if let Some((local, domain)) = em.split_once('@') {
                         if local.is_empty() || domain.is_empty() || !domain.contains('.') || is_dummy_slot_email(em) {
                             continue;
