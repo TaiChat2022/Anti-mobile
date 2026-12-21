@@ -211,6 +211,87 @@ app.post('/api/sequence/run', requireAuth, async (req, res) => {
   });
 });
 
+// Safe read-only Workspace File Browser
+function resolveSafeWorkspacePath(relPath = '') {
+  const baseDir = path.resolve(currentConfig.defaultWorkspace || ROOT_DIR);
+  const cleaned = String(relPath || '').replace(/^[/\\]+/, '');
+  const target = path.resolve(baseDir, cleaned);
+  if (target !== baseDir && !target.startsWith(baseDir + path.sep)) {
+    return null;
+  }
+  return { baseDir, target };
+}
+
+app.get('/api/files/list', requireAuth, (req, res) => {
+  const resolved = resolveSafeWorkspacePath(req.query?.path || '');
+  if (!resolved) {
+    return res.status(400).json({ error: 'Invalid path' });
+  }
+  const { baseDir, target } = resolved;
+  if (!fs.existsSync(target)) {
+    return res.status(404).json({ error: 'Directory not found' });
+  }
+  try {
+    const items = fs.readdirSync(target, { withFileTypes: true })
+      .filter((d) => d.name !== 'node_modules' && d.name !== '.git')
+      .map((d) => {
+        const full = path.join(target, d.name);
+        let size = 0;
+        let mtime = '';
+        try {
+          const st = fs.statSync(full);
+          size = st.size;
+          mtime = st.mtime.toISOString();
+        } catch {}
+        return {
+          name: d.name,
+          path: path.relative(baseDir, full).replace(/\\/g, '/'),
+          isDir: d.isDirectory(),
+          size,
+          mtime
+        };
+      })
+      .sort((a, b) => {
+        if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+        return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+      });
+
+    return res.json({
+      baseDir,
+      currentPath: path.relative(baseDir, target).replace(/\\/g, '/'),
+      entries: items
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/files/read', requireAuth, (req, res) => {
+  const resolved = resolveSafeWorkspacePath(req.query?.path || '');
+  if (!resolved) {
+    return res.status(400).json({ error: 'Invalid path' });
+  }
+  const { baseDir, target } = resolved;
+  if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+    return res.status(404).json({ error: 'File not found' });
+  }
+  try {
+    const stat = fs.statSync(target);
+    const MAX_BYTES = 250 * 1024;
+    if (stat.size > MAX_BYTES) {
+      return res.status(413).json({ error: `File too large (${stat.size} bytes, max 250 KB)` });
+    }
+    const content = fs.readFileSync(target, 'utf8');
+    return res.json({
+      path: path.relative(baseDir, target).replace(/\\/g, '/'),
+      size: stat.size,
+      content
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 const httpServer = http.createServer(app);
 attachHubProxy(app, httpServer, hubManager, authCheck);
 

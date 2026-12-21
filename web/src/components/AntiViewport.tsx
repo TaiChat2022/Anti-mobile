@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   EyeOff,
   Eye,
@@ -10,10 +11,20 @@ import {
   Send,
   Square,
   RotateCcw,
-  Layers
+  Layers,
+  MessageSquare,
+  FolderOpen,
+  Settings as SettingsIcon,
+  MonitorSmartphone,
+  Sparkles,
+  MoreHorizontal,
+  FileCode,
+  Gauge,
+  Save
 } from 'lucide-react';
-import { EngineType, LaunchMode, ModelOption, Profile, SequenceStrategy } from '../types';
-import { apiFetch, apiUrl } from '../lib/api';
+import { AppConfig, EngineType, LaunchMode, ModelOption, Profile, SequenceStrategy } from '../types';
+import { apiFetch, apiUrl, openDirectAntigravity } from '../lib/api';
+import { FileBrowser } from './FileBrowser';
 
 interface AntiViewportProps {
   profiles: Profile[];
@@ -22,6 +33,9 @@ interface AntiViewportProps {
   initialEngine: EngineType;
   onExit: () => void;
 }
+
+type StudioTab = 'chat' | 'files' | 'settings';
+type AgentMode = 'plan' | 'auto' | 'accept-edits';
 
 interface StreamMessage {
   id: string;
@@ -43,6 +57,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     .map((id) => profiles.find((p) => p.id === id))
     .filter((p): p is Profile => Boolean(p));
 
+  const [activeTab, setActiveTab] = useState<StudioTab>('chat');
   const [activeIdx, setActiveIdx] = useState(0);
   const [engine, setEngine] = useState<EngineType>(initialEngine);
   const [zenMode, setZenMode] = useState(false);
@@ -56,11 +71,21 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
   // Stream / Sequential state
   const [models, setModels] = useState<ModelOption[]>([]);
   const [selectedModel, setSelectedModel] = useState('');
+  const [agentMode, setAgentMode] = useState<AgentMode>('plan');
   const [strategy, setStrategy] = useState<SequenceStrategy>('failover');
   const [promptInput, setPromptInput] = useState('');
   const [messages, setMessages] = useState<StreamMessage[]>([]);
+  const [collapsedTools, setCollapsedTools] = useState<Record<string, boolean>>({});
   const [streaming, setStreaming] = useState(false);
   const [runningProfileName, setRunningProfileName] = useState('');
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [usageInfo, setUsageInfo] = useState('');
+
+  // Inline Settings tab state
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configMsg, setConfigMsg] = useState('');
+
   const abortRef = useRef<AbortController | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -68,7 +93,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
 
   // Start Hub when in Hub engine
   useEffect(() => {
-    if (engine !== 'hub' || !activeProfile) return;
+    if (activeTab !== 'chat' || engine !== 'hub' || !activeProfile) return;
     let cancelled = false;
 
     const bootHub = async () => {
@@ -100,11 +125,11 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [engine, activeProfile?.id]);
+  }, [activeTab, engine, activeProfile?.id]);
 
-  // Fetch models when in Stream engine
+  // Fetch models
   useEffect(() => {
-    if (engine !== 'stream' || !activeProfile) return;
+    if (!activeProfile) return;
     apiFetch(`/api/profiles/${encodeURIComponent(activeProfile.id)}/models`)
       .then((r) => r.json())
       .then((d) => {
@@ -114,7 +139,17 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
         }
       })
       .catch(() => {});
-  }, [engine, activeProfile?.id]);
+  }, [activeProfile?.id]);
+
+  // Fetch inline settings when Settings tab opens
+  useEffect(() => {
+    if (activeTab !== 'settings') return;
+    setConfigMsg('');
+    apiFetch('/api/config')
+      .then((r) => r.json())
+      .then((d) => setConfig(d))
+      .catch(() => {});
+  }, [activeTab]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -145,12 +180,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const userMsg: StreamMessage = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      text: trimmed
-    };
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: 'user', text: trimmed }]);
 
     const isMultiSequence = mode === 'multi' && orderedProfiles.length > 1;
     const endpoint = isMultiSequence
@@ -162,11 +192,13 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
           profileIds: orderedProfiles.map((p) => p.id),
           prompts: strategy === 'pipeline' ? trimmed.split(/\n---\n/).map((s) => s.trim()).filter(Boolean) : [trimmed],
           mode: strategy,
-          model: selectedModel || undefined
+          model: selectedModel || undefined,
+          agentMode
         }
       : {
           prompt: trimmed,
-          model: selectedModel || undefined
+          model: selectedModel || undefined,
+          agentMode
         };
 
     let currentAssistantId = '';
@@ -260,80 +292,120 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     }
   };
 
-  const stopStream = () => {
-    abortRef.current?.abort();
+  const checkUsage = async () => {
+    setQuickMenuOpen(false);
+    setUsageInfo('Đang kiểm tra quota...');
+    try {
+      const res = await apiFetch(`/api/profiles/${encodeURIComponent(activeProfile.id)}/usage`);
+      const data = await res.json();
+      setUsageInfo(data.output || data.error || 'Không có dữ liệu');
+    } catch {
+      setUsageInfo('Không thể kiểm tra quota');
+    }
+  };
+
+  const saveInlineConfig = async () => {
+    if (!config) return;
+    setSavingConfig(true);
+    setConfigMsg('');
+    try {
+      const res = await apiFetch('/api/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(config)
+      });
+      setConfigMsg(res.ok ? 'Đã lưu cấu hình!' : 'Lỗi lưu cấu hình');
+    } catch {
+      setConfigMsg('Không thể kết nối server');
+    } finally {
+      setSavingConfig(false);
+    }
   };
 
   return (
     <div className="h-full flex flex-col bg-zinc-950 safe-top safe-bottom relative">
-      {/* Ultra-slim 44px Top Switcher Bar (hidden in Zen 100% Fullscreen mode) */}
+      {/* Floating Top Glass Pill Bar: [Chat] [Files] [Settings] */}
       {!zenMode ? (
-        <div className="h-11 px-2 border-b border-zinc-900 bg-zinc-950/95 flex items-center justify-between gap-2 shrink-0">
-          <button
-            onClick={onExit}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 shrink-0"
-            title="Quay lại chọn tài khoản"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-
-          {/* Multi-Anti Sequential Pills */}
-          <div className="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar">
-            {orderedProfiles.map((p, idx) => (
-              <button
-                key={p.id}
-                onClick={() => setActiveIdx(idx)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition flex items-center gap-1.5 ${
-                  idx === activeIdx
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {mode === 'multi' && <span className="opacity-75">{idx + 1}.</span>}
-                <span>{p.name}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Prev/Next + Engine + Zen toggle */}
-          <div className="flex items-center gap-1 shrink-0">
-            {orderedProfiles.length > 1 && (
-              <>
-                <button
-                  onClick={() => setActiveIdx((i) => Math.max(0, i - 1))}
-                  disabled={activeIdx === 0}
-                  className="p-1.5 rounded-lg bg-zinc-900 text-zinc-300 disabled:opacity-30"
-                  title="Tài khoản trước"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => setActiveIdx((i) => Math.min(orderedProfiles.length - 1, i + 1))}
-                  disabled={activeIdx === orderedProfiles.length - 1}
-                  className="p-1.5 rounded-lg bg-zinc-900 text-zinc-300 disabled:opacity-30"
-                  title="Tài khoản tiếp theo"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </>
-            )}
-
+        <div className="px-3 pt-2.5 pb-1.5 shrink-0 flex flex-col items-center gap-2 z-20">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-zinc-900/90 backdrop-blur-md border border-zinc-800/90 shadow-xl">
             <button
-              onClick={() => setEngine((e) => (e === 'hub' ? 'stream' : 'hub'))}
-              className="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-medium text-zinc-300"
-              title="Đổi chế độ Hub / Stream"
+              onClick={() => setActiveTab('chat')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
+                activeTab === 'chat'
+                  ? 'bg-sky-500 text-white shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
             >
-              {engine === 'hub' ? 'Hub' : 'Stream'}
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Chat</span>
             </button>
-
             <button
-              onClick={() => setZenMode(true)}
-              className="p-1.5 rounded-lg bg-zinc-900 text-zinc-400 hover:text-white"
-              title="Ẩn thanh trên (100% Fullscreen)"
+              onClick={() => setActiveTab('files')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
+                activeTab === 'files'
+                  ? 'bg-sky-500 text-white shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
             >
-              <EyeOff className="w-3.5 h-3.5" />
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>Files</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('settings')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition ${
+                activeTab === 'settings'
+                  ? 'bg-sky-500 text-white shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <SettingsIcon className="w-3.5 h-3.5" />
+              <span>Settings</span>
             </button>
           </div>
+
+          {/* Compact Multi-Anti Account Switcher Strip */}
+          {activeTab === 'chat' && (
+            <div className="w-full flex items-center justify-between gap-1.5 px-1">
+              <div className="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {orderedProfiles.map((p, idx) => (
+                  <button
+                    key={p.id}
+                    onClick={() => setActiveIdx(idx)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition flex items-center gap-1 ${
+                      idx === activeIdx
+                        ? 'bg-zinc-800 text-zinc-100 border border-zinc-700'
+                        : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    {mode === 'multi' && <span>{idx + 1}.</span>}
+                    <span>{p.name}</span>
+                  </button>
+                ))}
+              </div>
+              {orderedProfiles.length > 1 && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => setActiveIdx((i) => Math.max(0, i - 1))}
+                    disabled={activeIdx === 0}
+                    className="p-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 disabled:opacity-30"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setActiveIdx((i) => Math.min(orderedProfiles.length - 1, i + 1))}
+                    disabled={activeIdx === orderedProfiles.length - 1}
+                    className="p-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 disabled:opacity-30"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <button
@@ -345,182 +417,405 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
         </button>
       )}
 
-      {/* Main 100% Antigravity Content */}
-      {engine === 'hub' ? (
-        <div className="flex-1 relative bg-zinc-950">
-          {hubStarting && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-zinc-300">
-              <Loader2 className="w-7 h-7 animate-spin text-blue-400" />
-              <p className="text-sm">Đang mở Antigravity Hub cho {activeProfile.name}...</p>
-            </div>
-          )}
-
-          {hubError && !hubStarting && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-3">
-              <p className="text-sm text-red-400">{hubError}</p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setIframeKey((k) => k + 1)}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-medium flex items-center gap-1.5"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Thử lại
-                </button>
-                <button
-                  onClick={() => setEngine('stream')}
-                  className="px-4 py-2 rounded-xl bg-blue-600 text-xs font-medium"
-                >
-                  Chuyển sang Mobile Stream
-                </button>
+      {/* TAB 1: CHAT (Mobile Stream OR 100% Antigravity Hub) */}
+      {activeTab === 'chat' && (
+        engine === 'hub' ? (
+          <div className="flex-1 relative bg-zinc-950 flex flex-col min-h-0">
+            {hubStarting && (
+              <div className="flex-1 flex flex-col items-center justify-center gap-3 text-zinc-300">
+                <Loader2 className="w-7 h-7 animate-spin text-sky-400" />
+                <p className="text-sm">Đang mở Antigravity Hub cho {activeProfile.name}...</p>
               </div>
-            </div>
-          )}
+            )}
 
-          {hubReady && (
-            <>
+            {hubError && !hubStarting && (
+              <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
+                <p className="text-sm text-red-400">{hubError}</p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setIframeKey((k) => k + 1)}
+                    className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-medium flex items-center gap-1.5"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Thử lại
+                  </button>
+                  <button
+                    onClick={() => setEngine('stream')}
+                    className="px-4 py-2 rounded-xl bg-sky-600 text-xs font-medium"
+                  >
+                    Chuyển sang Mobile Chat
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {hubReady && (
               <iframe
                 key={`${activeProfile.id}-${iframeKey}`}
                 src={apiUrl(`/hub/${encodeURIComponent(activeProfile.id)}/`, true)}
                 title={`Antigravity Hub - ${activeProfile.name}`}
-                className="w-full h-full border-0 bg-zinc-950"
+                className="flex-1 w-full border-0 bg-zinc-950"
                 allow="clipboard-read; clipboard-write; microphone"
               />
-              {!zenMode && (
-                <a
-                  href={apiUrl(`/hub/${encodeURIComponent(activeProfile.id)}/`, true)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="fixed bottom-4 right-4 z-30 p-2.5 rounded-full bg-zinc-900/85 border border-zinc-700 text-zinc-200 shadow-lg"
-                  title="Mở tab riêng 100%"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              )}
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="flex-1 flex flex-col min-h-0">
-          {/* Stream / Sequential Controls */}
-          <div className="px-3 py-2 border-b border-zinc-900 flex items-center gap-2 overflow-x-auto no-scrollbar bg-zinc-950">
-            <select
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 max-w-[180px]"
-            >
-              {models.length === 0 && <option value="">Mặc định (agy)</option>}
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-
-            {mode === 'multi' && orderedProfiles.length > 1 && (
-              <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-0.5">
-                <Layers className="w-3.5 h-3.5 text-blue-400 ml-1.5" />
-                <select
-                  value={strategy}
-                  onChange={(e) => setStrategy(e.target.value as SequenceStrategy)}
-                  className="bg-transparent px-1.5 py-1 text-xs text-zinc-200 focus:outline-none"
-                >
-                  <option value="failover" className="bg-zinc-900">Auto-Failover (Hết quota đổi acc)</option>
-                  <option value="broadcast-sequential" className="bg-zinc-900">Chạy lần lượt tất cả</option>
-                  <option value="pipeline" className="bg-zinc-900">Pipeline (ngăn cách bằng ---)</option>
-                </select>
-              </div>
             )}
 
-            {runningProfileName && (
-              <span className="text-[11px] text-blue-400 whitespace-nowrap flex items-center gap-1 ml-auto">
-                <Loader2 className="w-3 h-3 animate-spin" /> {runningProfileName}
-              </span>
-            )}
-          </div>
-
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
-            {messages.length === 0 && (
-              <div className="h-full flex flex-col items-center justify-center text-center px-6 text-zinc-500">
-                <p className="text-sm font-medium text-zinc-300">
-                  {mode === 'multi' && orderedProfiles.length > 1
-                    ? `Multi-Anti Sequential (${orderedProfiles.length} tài khoản)`
-                    : `Antigravity (${activeProfile.name})`}
-                </p>
-                <p className="text-xs mt-1">
-                  Nhập lệnh bên dưới để chạy trực tiếp qua Antigravity CLI trên điện thoại.
-                </p>
-              </div>
-            )}
-
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
-              >
-                {m.profileName && (
-                  <span className="text-[10px] text-zinc-400 mb-1 px-1">{m.profileName}</span>
-                )}
-                <div
-                  className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${
-                    m.role === 'user'
-                      ? 'bg-blue-600 text-white'
-                      : m.isError
-                      ? 'bg-red-500/15 border border-red-500/30 text-red-300 text-xs'
-                      : 'bg-zinc-900 border border-zinc-800 text-zinc-100'
-                  }`}
+            {!zenMode && (
+              <div className="px-3 py-2 flex items-center justify-between bg-zinc-950/90 border-t border-zinc-900">
+                <button
+                  onClick={onExit}
+                  className="p-2 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300"
+                  title="Quay lại"
                 >
-                  {m.tools && m.tools.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mb-1.5">
-                      {m.tools.map((t, i) => (
-                        <span
-                          key={i}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {m.text || (streaming ? '...' : '')}
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setEngine('stream')}
+                    className="px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Mobile Chat</span>
+                  </button>
+                  <a
+                    href={apiUrl(`/hub/${encodeURIComponent(activeProfile.id)}/`, true)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-2 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300"
+                    title="Mở tab riêng"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
+                  <button
+                    onClick={() => setZenMode(true)}
+                    className="p-2 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300"
+                    title="100% Fullscreen"
+                  >
+                    <EyeOff className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
-            ))}
-            <div ref={chatEndRef} />
+            )}
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col min-h-0">
+            {/* Stream Messages */}
+            <div className="flex-1 overflow-y-auto px-3.5 py-2 space-y-3">
+              {messages.length === 0 && (
+                <div className="h-full flex flex-col items-center justify-center text-center px-6 text-zinc-500">
+                  <Sparkles className="w-7 h-7 text-sky-400/80 mb-2" />
+                  <p className="text-sm font-medium text-zinc-200">
+                    {mode === 'multi' && orderedProfiles.length > 1
+                      ? `Multi-Anti (${orderedProfiles.length} tài khoản liên tiếp)`
+                      : activeProfile.name}
+                  </p>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Nhập yêu cầu bên dưới hoặc bấm nút Hub ở thanh dưới để mở 100% Antigravity Hub.
+                  </p>
+                </div>
+              )}
+
+              {messages.map((m) => {
+                const isCollapsed = collapsedTools[m.id] ?? false;
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+                  >
+                    {m.profileName && (
+                      <span className="text-[10px] text-zinc-500 mb-1 px-1">{m.profileName}</span>
+                    )}
+
+                    {/* Progress Updates Card (AvenalJ style) */}
+                    {m.role === 'assistant' && m.tools && m.tools.length > 0 && (
+                      <div className="w-full mb-2 rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-3">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-medium text-zinc-400">Progress Updates</span>
+                          <button
+                            onClick={() =>
+                              setCollapsedTools((prev) => ({ ...prev, [m.id]: !isCollapsed }))
+                            }
+                            className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1"
+                          >
+                            <span>{isCollapsed ? 'Expand' : 'Collapse all'}</span>
+                            {isCollapsed ? (
+                              <ChevronDown className="w-3 h-3" />
+                            ) : (
+                              <ChevronUp className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
+                        {!isCollapsed && (
+                          <div className="space-y-1.5 mt-2">
+                            {m.tools.map((tool, i) => (
+                              <div key={i} className="flex items-center gap-2 text-xs text-zinc-300">
+                                <FileCode className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                <span className="truncate font-mono text-[11px]">{tool}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(m.text || m.role === 'user') && (
+                      <div
+                        className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${
+                          m.role === 'user'
+                            ? 'bg-sky-600 text-white'
+                            : m.isError
+                            ? 'bg-red-500/15 border border-red-500/30 text-red-300 text-xs'
+                            : 'text-zinc-200 leading-relaxed px-1 py-1'
+                        }`}
+                      >
+                        {m.text}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <div ref={chatEndRef} />
+            </div>
+
+            {/* Bottom Floating Studio Composer */}
+            <div className="px-3 pt-1 pb-2.5 bg-gradient-to-t from-zinc-950 via-zinc-950 to-transparent space-y-2 shrink-0">
+              {streaming && (
+                <div className="px-2 flex items-center justify-between text-[11px] text-zinc-400">
+                  <span>Generating... {runningProfileName ? `(${runningProfileName})` : ''}</span>
+                </div>
+              )}
+
+              {/* Model + Mode + Multi-Anti Strategy Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <select
+                  value={selectedModel}
+                  onChange={(e) => setSelectedModel(e.target.value)}
+                  className="bg-zinc-900/90 border border-zinc-800 rounded-full px-3 py-1.5 text-xs text-zinc-200 max-w-[185px] focus:outline-none"
+                >
+                  {models.length === 0 && <option value="">Default Model</option>}
+                  {models.map((m) => (
+                    <option key={m.id} value={m.id} className="bg-zinc-900">
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={agentMode}
+                  onChange={(e) => setAgentMode(e.target.value as AgentMode)}
+                  className="bg-zinc-900/90 border border-zinc-800 rounded-full px-3 py-1.5 text-xs text-zinc-200 focus:outline-none"
+                >
+                  <option value="plan" className="bg-zinc-900">Planning</option>
+                  <option value="auto" className="bg-zinc-900">Auto</option>
+                  <option value="accept-edits" className="bg-zinc-900">Accept Edits</option>
+                </select>
+
+                {mode === 'multi' && orderedProfiles.length > 1 && (
+                  <div className="flex items-center gap-1 bg-zinc-900/90 border border-zinc-800 rounded-full px-2.5 py-1 text-xs text-zinc-200 shrink-0">
+                    <Layers className="w-3 h-3 text-sky-400" />
+                    <select
+                      value={strategy}
+                      onChange={(e) => setStrategy(e.target.value as SequenceStrategy)}
+                      className="bg-transparent focus:outline-none text-xs"
+                    >
+                      <option value="failover" className="bg-zinc-900">Auto-Failover</option>
+                      <option value="broadcast-sequential" className="bg-zinc-900">Lần lượt</option>
+                      <option value="pipeline" className="bg-zinc-900">Pipeline (---)</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Send a message... + circular blue Send button */}
+              <div className="flex items-end gap-2">
+                <textarea
+                  rows={1}
+                  value={promptInput}
+                  onChange={(e) => setPromptInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      runStream();
+                    }
+                  }}
+                  placeholder="Send a message..."
+                  className="flex-1 bg-zinc-900/90 border border-zinc-800 rounded-full px-4 py-2.5 text-sm text-zinc-100 resize-none max-h-28 focus:outline-none focus:border-sky-500"
+                />
+                {streaming ? (
+                  <button
+                    onClick={() => abortRef.current?.abort()}
+                    className="w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center shrink-0 shadow-lg"
+                    title="Dừng"
+                  >
+                    <Square className="w-4 h-4 fill-current" />
+                  </button>
+                ) : (
+                  <button
+                    onClick={runStream}
+                    disabled={!promptInput.trim()}
+                    className="w-10 h-10 rounded-full bg-sky-500 text-white flex items-center justify-center disabled:opacity-40 shrink-0 shadow-lg"
+                    title="Gửi"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Bottom Navigation Pill Bar */}
+              <div className="flex items-center justify-between pt-0.5 relative">
+                <button
+                  onClick={onExit}
+                  className="w-9 h-9 rounded-full bg-zinc-900/90 border border-zinc-800 text-zinc-300 flex items-center justify-center"
+                  title="Quay lại chọn tài khoản"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900/90 border border-zinc-800">
+                  <button
+                    onClick={() => setEngine('hub')}
+                    className="p-1 text-zinc-300 hover:text-sky-400 flex items-center gap-1 text-xs"
+                    title="Mở 100% Antigravity Hub"
+                  >
+                    <MonitorSmartphone className="w-4 h-4" />
+                    <span>Hub</span>
+                  </button>
+                  <span className="text-zinc-700">|</span>
+                  <button
+                    onClick={() => setMessages([])}
+                    className="p-1 text-zinc-300 hover:text-white"
+                    title="Cuộc trò chuyện mới"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <button
+                  onClick={() => setQuickMenuOpen((v) => !v)}
+                  className="w-9 h-9 rounded-full bg-zinc-900/90 border border-zinc-800 text-zinc-300 flex items-center justify-center"
+                  title="Tùy chọn"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+
+                {quickMenuOpen && (
+                  <div className="absolute right-0 bottom-12 w-48 rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl p-1.5 z-30 text-xs">
+                    <button
+                      onClick={checkUsage}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-zinc-800 flex items-center gap-2 text-zinc-200 text-left"
+                    >
+                      <Gauge className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Kiểm tra Quota</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setQuickMenuOpen(false);
+                        setZenMode(true);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-zinc-800 flex items-center gap-2 text-zinc-200 text-left"
+                    >
+                      <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>100% Fullscreen</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      )}
+
+      {/* TAB 2: FILES */}
+      {activeTab === 'files' && <FileBrowser />}
+
+      {/* TAB 3: SETTINGS */}
+      {activeTab === 'settings' && (
+        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+          <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-3 text-sm">
+            <h3 className="text-sm font-semibold text-zinc-100">Cài đặt Workspace & Server</h3>
+
+            {config ? (
+              <>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Thư mục Workspace (cho tab Files & Agent)</label>
+                  <input
+                    value={config.defaultWorkspace}
+                    onChange={(e) => setConfig({ ...config, defaultWorkspace: e.target.value })}
+                    placeholder="VD: F:\my_project"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Thư mục Profiles Antigravity</label>
+                  <input
+                    value={config.profilesDir}
+                    onChange={(e) => setConfig({ ...config, profilesDir: e.target.value })}
+                    placeholder="VD: F:\Antigravity\Antigravity\Profiles"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Mã PIN (6 số hoặc "none")</label>
+                  <input
+                    value={config.pin}
+                    onChange={(e) => setConfig({ ...config, pin: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-zinc-100"
+                  />
+                </div>
+
+                {configMsg && <p className="text-xs text-emerald-400">{configMsg}</p>}
+
+                <button
+                  onClick={saveInlineConfig}
+                  disabled={savingConfig}
+                  className="w-full py-2.5 rounded-xl bg-sky-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingConfig ? 'Đang lưu...' : 'Lưu cài đặt'}
+                </button>
+              </>
+            ) : (
+              <p className="text-xs text-zinc-500">Đang tải cấu hình...</p>
+            )}
           </div>
 
-          {/* Input Bar */}
-          <div className="p-3 border-t border-zinc-900 bg-zinc-950 flex items-end gap-2">
-            <textarea
-              rows={1}
-              value={promptInput}
-              onChange={(e) => setPromptInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  runStream();
-                }
-              }}
-              placeholder="Nhắn với Antigravity..."
-              className="flex-1 bg-zinc-900 border border-zinc-800 rounded-2xl px-3.5 py-2.5 text-sm text-zinc-100 resize-none max-h-32 focus:outline-none focus:border-blue-500"
-            />
-            {streaming ? (
-              <button
-                onClick={stopStream}
-                className="p-3 rounded-2xl bg-red-600 text-white shrink-0"
-                title="Dừng"
-              >
-                <Square className="w-4 h-4 fill-current" />
-              </button>
-            ) : (
-              <button
-                onClick={runStream}
-                disabled={!promptInput.trim()}
-                className="p-3 rounded-2xl bg-blue-600 text-white disabled:opacity-40 shrink-0"
-                title="Gửi"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            )}
+          <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-2">
+            <button
+              onClick={() => openDirectAntigravity(0)}
+              className="w-full py-2.5 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-medium flex items-center justify-center gap-2"
+            >
+              <ExternalLink className="w-3.5 h-3.5" /> Mở Antigravity Web trực tiếp
+            </button>
+            <button
+              onClick={onExit}
+              className="w-full py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-400 text-xs font-medium"
+            >
+              Đổi tài khoản / Quay lại Launcher
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Quota quick-view modal */}
+      {usageInfo && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          onClick={() => setUsageInfo('')}
+        >
+          <div
+            className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-semibold mb-2">Quota — {activeProfile.name}</h3>
+            <pre className="text-xs text-zinc-300 bg-zinc-950 border border-zinc-800 rounded-xl p-3 whitespace-pre-wrap max-h-64 overflow-y-auto font-mono">
+              {usageInfo}
+            </pre>
+            <button
+              onClick={() => setUsageInfo('')}
+              className="mt-3 w-full py-2 rounded-xl bg-zinc-800 text-xs font-medium"
+            >
+              Đóng
+            </button>
           </div>
         </div>
       )}
