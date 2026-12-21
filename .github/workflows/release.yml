@@ -63,7 +63,7 @@ jobs:
 
       - name: Add Capacitor Android & build APK
         run: |
-          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/browser@7
           npx cap add android
           npx cap sync android
           node -e '
@@ -104,7 +104,7 @@ jobs:
 
       - name: Add Capacitor iOS & build unsigned IPA
         run: |
-          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor/browser@7
           npx cap add ios
           npx cap sync ios
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" ios/App/App/Info.plist || true

@@ -30,12 +30,16 @@ export function App() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: HealthResponse = await res.json();
       setHealth(data);
-      setNeedsServer(false);
-      setConnectError('');
+      if (res.ok) {
+        setNeedsServer(false);
+        setConnectError('');
+      }
       return data;
     } catch {
+      if (getServerUrl()) {
+        setConnectError('Không thể kết nối tới Anti-Mobile Bridge Server.');
+      }
       setNeedsServer(true);
-      setConnectError('Không thể kết nối tới Anti-Mobile Bridge Server.');
       return null;
     }
   }, []);
