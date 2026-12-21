@@ -33,7 +33,8 @@ jobs:
       - name: Build PWA & standalone Windows EXE
         run: |
           npm run build
-          node scripts/build-exe.mjs --pkg
+          node scripts/build-exe.mjs
+          npx --yes @yao-pkg/pkg dist/anti-mobile-server.cjs --targets node22-win-x64 --output dist/Anti-Mobile-Windows-x64.exe
 
       - uses: actions/upload-artifact@v4
         with:

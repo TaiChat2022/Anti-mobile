@@ -83,7 +83,7 @@ if (process.argv.includes('--pkg')) {
   execFileSync(
     npxCmd,
     ['--yes', '@yao-pkg/pkg', bundleOut, '--targets', 'node22-win-x64', '--output', exeOut],
-    { cwd: ROOT_DIR, stdio: 'inherit' }
+    { cwd: ROOT_DIR, stdio: 'inherit', shell: process.platform === 'win32' }
   );
   console.log(`[build-exe] Created ${exeOut}`);
 }
