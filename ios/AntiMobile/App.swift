@@ -113,14 +113,6 @@ final class RustBridgeStore: ObservableObject {
             if st.autoOpenLast {
                 startCountdown()
             }
-        .sheet(isPresented: $showBulkImport) {
-            if let str = store.output?.strings {
-                BulkImportSheet(strings: str) { rawText in
-                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
-                    showBulkImport = false
-                }
-                .preferredColorScheme(.dark)
-            }
         }
     }
 
@@ -158,14 +150,6 @@ final class RustBridgeStore: ObservableObject {
             showIosLocalAlert = true
         } else if let urlStr = decoded.launchUrl, let url = URL(string: urlStr) {
             presentSafari(url: url)
-        .sheet(isPresented: $showBulkImport) {
-            if let str = store.output?.strings {
-                BulkImportSheet(strings: str) { rawText in
-                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
-                    showBulkImport = false
-                }
-                .preferredColorScheme(.dark)
-            }
         }
     }
 
@@ -184,14 +168,6 @@ final class RustBridgeStore: ObservableObject {
                 }
             } else {
                 t.invalidate()
-            }
-        .sheet(isPresented: $showBulkImport) {
-            if let str = store.output?.strings {
-                BulkImportSheet(strings: str) { rawText in
-                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
-                    showBulkImport = false
-                }
-                .preferredColorScheme(.dark)
             }
         }
     }
@@ -216,14 +192,6 @@ final class RustBridgeStore: ObservableObject {
             safari.preferredBarTintColor = UIColor(red: 9/255, green: 9/255, blue: 11/255, alpha: 1.0)
             safari.preferredControlTintColor = .white
             top.present(safari, animated: true)
-        .sheet(isPresented: $showBulkImport) {
-            if let str = store.output?.strings {
-                BulkImportSheet(strings: str) { rawText in
-                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
-                    showBulkImport = false
-                }
-                .preferredColorScheme(.dark)
-            }
         }
     }
 }
@@ -234,14 +202,6 @@ struct AntiMobileApp: App {
         WindowGroup {
             ContentView()
                 .preferredColorScheme(.dark)
-        .sheet(isPresented: $showBulkImport) {
-            if let str = store.output?.strings {
-                BulkImportSheet(strings: str) { rawText in
-                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
-                    showBulkImport = false
-                }
-                .preferredColorScheme(.dark)
-            }
         }
     }
 }
@@ -316,6 +276,7 @@ struct ContentView: View {
                 )
                 .preferredColorScheme(.dark)
             }
+        }
         .sheet(isPresented: $showBulkImport) {
             if let str = store.output?.strings {
                 BulkImportSheet(strings: str) { rawText in
@@ -446,14 +407,6 @@ struct ContentView: View {
                 .background(active ? Color(hex: color) : Color.clear)
                 .foregroundColor(active ? .white : Color(hex: "#A1A1AA"))
                 .cornerRadius(10)
-        .sheet(isPresented: $showBulkImport) {
-            if let str = store.output?.strings {
-                BulkImportSheet(strings: str) { rawText in
-                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
-                    showBulkImport = false
-                }
-                .preferredColorScheme(.dark)
-            }
         }
     }
 
@@ -769,14 +722,6 @@ struct ContentView: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 120)
-        .sheet(isPresented: $showBulkImport) {
-            if let str = store.output?.strings {
-                BulkImportSheet(strings: str) { rawText in
-                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
-                    showBulkImport = false
-                }
-                .preferredColorScheme(.dark)
-            }
         }
     }
 
@@ -858,14 +803,6 @@ struct AccountEditorSheet: View {
                         onSave(name, email, UInt32(slot) ?? 0, pcSyncUrl)
                     }
                 }
-            }
-        .sheet(isPresented: $showBulkImport) {
-            if let str = store.output?.strings {
-                BulkImportSheet(strings: str) { rawText in
-                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
-                    showBulkImport = false
-                }
-                .preferredColorScheme(.dark)
             }
         }
     }
