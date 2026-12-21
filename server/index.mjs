@@ -4,11 +4,24 @@ import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import QRCode from 'qrcode';
-import { ROOT_DIR, loadConfig, saveConfig, findAgyBinary, getLanUrls } from './config.mjs';
+import { ROOT_DIR, loadConfig, saveConfig, generatePin, findAgyBinary, getLanUrls } from './config.mjs';
 import { listProfiles, runAgyCommand } from './profiles.mjs';
 import { HubManager, attachHubProxy } from './hubManager.mjs';
 import { handleSingleStream, handleSequenceStream } from './streamRunner.mjs';
-import { createAuthCheck, isPinEnabled, requireAuthMiddleware } from './auth.mjs';
+import {
+  createAuthCheck,
+  isPinEnabled,
+  requireAuthMiddleware,
+  verifyPinTimingSafe,
+  getClientIp,
+  checkRateLimit,
+  recordFailedAttempt,
+  clearFailedAttempts,
+  issueSessionToken,
+  listDevices,
+  revokeDevice,
+  revokeAllDevices
+} from './auth.mjs';
 import { EMBEDDED_WEB } from './embeddedWeb.mjs';
 
 let currentConfig = loadConfig();
@@ -16,8 +29,35 @@ const hubManager = new HubManager();
 const authCheck = createAuthCheck(() => currentConfig);
 const requireAuth = requireAuthMiddleware(authCheck);
 
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^capacitor:\/\/localhost$/i,
+  /^ionic:\/\/localhost$/i,
+  /^http:\/\/localhost(:\d+)?$/i,
+  /^http:\/\/127\.0\.0\.1(:\d+)?$/i,
+  /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}(:\d+)?$/i,
+  /^http:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/i,
+  /^http:\/\/172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}(:\d+)?$/i,
+  /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i
+];
+
 const app = express();
-app.use(cors({ origin: true, credentials: true }));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      if (ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin))) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin not allowed by Anti-Mobile CORS'));
+    },
+    credentials: true
+  })
+);
 app.use(express.json({ limit: '2mb' }));
 
 // Public health check
@@ -33,19 +73,66 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Verify PIN and set HttpOnly cookie for seamless iframe/WebSocket hub access
+// Verify PIN with rate limiting, timing-safe check, and per-device session token
 app.post('/api/auth/verify', (req, res) => {
-  const { pin } = req.body || {};
-  if (!isPinEnabled(currentConfig) || String(pin || '') === String(currentConfig.pin)) {
-    if (isPinEnabled(currentConfig)) {
-      res.setHeader(
-        'Set-Cookie',
-        `anti_pin=${encodeURIComponent(String(currentConfig.pin))}; Path=/; HttpOnly; SameSite=Lax`
-      );
-    }
-    return res.json({ ok: true });
+  if (!isPinEnabled(currentConfig)) {
+    return res.json({ ok: true, token: '' });
   }
-  return res.status(401).json({ ok: false, error: 'Invalid PIN' });
+
+  const ip = getClientIp(req);
+  const limit = checkRateLimit(ip);
+  if (!limit.allowed) {
+    return res.status(429).json({
+      ok: false,
+      error: `Quá nhiều lần nhập sai. Thử lại sau ${limit.retryAfterSec} giây.`,
+      retryAfterSec: limit.retryAfterSec
+    });
+  }
+
+  const { pin } = req.body || {};
+  if (verifyPinTimingSafe(pin, currentConfig.pin)) {
+    clearFailedAttempts(ip);
+    const { token, device } = issueSessionToken(req);
+    res.setHeader(
+      'Set-Cookie',
+      `anti_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`
+    );
+    return res.json({ ok: true, token, device });
+  }
+
+  const attempt = recordFailedAttempt(ip);
+  if (attempt.locked) {
+    return res.status(429).json({
+      ok: false,
+      error: `Nhập sai 5 lần. Đã khóa IP trong 15 phút.`,
+      retryAfterSec: attempt.retryAfterSec
+    });
+  }
+  return res.status(401).json({
+    ok: false,
+    error: `Mã PIN không đúng (còn ${attempt.remaining} lần thử)`
+  });
+});
+
+// Paired device management & PIN rotation
+app.get('/api/auth/devices', requireAuth, (_req, res) => {
+  res.json({ devices: listDevices() });
+});
+
+app.delete('/api/auth/devices/:id', requireAuth, (req, res) => {
+  const revoked = revokeDevice(req.params.id);
+  res.json({ revoked });
+});
+
+app.post('/api/auth/revoke-all', requireAuth, (_req, res) => {
+  revokeAllDevices();
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/rotate-pin', requireAuth, (_req, res) => {
+  const nextPin = generatePin();
+  currentConfig = saveConfig({ ...currentConfig, pin: nextPin });
+  res.json({ ok: true, pin: nextPin });
 });
 
 // Config endpoints

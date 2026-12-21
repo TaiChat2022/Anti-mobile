@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Lock, Delete, ShieldCheck } from 'lucide-react';
-import { apiFetch, setStoredPin } from '../lib/api';
+import { apiFetch, setStoredToken } from '../lib/api';
 
 interface PinGateProps {
   onVerified: () => void;
@@ -20,11 +20,14 @@ export const PinGate: React.FC<PinGateProps> = ({ onVerified }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: code })
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setStoredPin(code);
+        if (data?.token) {
+          setStoredToken(data.token);
+        }
         onVerified();
       } else {
-        setError('Mã PIN không đúng');
+        setError(data?.error || 'Mã PIN không đúng');
         setPin('');
       }
     } catch {

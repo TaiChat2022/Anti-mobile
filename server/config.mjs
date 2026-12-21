@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -14,19 +15,26 @@ export const CONFIG_PATH = path.join(DATA_DIR, 'config.json');
 
 const DEFAULT_CONFIG = {
   port: Number(process.env.PORT) || 4500,
-  pin: process.env.ANTI_PIN || 'none',
+  pin: process.env.ANTI_PIN || '',
   agyPath: process.env.AGY_PATH || '',
   profilesDir: process.env.ANTI_PROFILES_DIR || '',
   defaultWorkspace: process.env.ANTI_WORKSPACE || '',
   customProfiles: []
 };
 
+export function generatePin() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
 export function loadConfig() {
+  let loaded = { ...DEFAULT_CONFIG };
+  let existed = false;
   try {
     if (fs.existsSync(CONFIG_PATH)) {
+      existed = true;
       const raw = fs.readFileSync(CONFIG_PATH, 'utf8');
       const parsed = JSON.parse(raw);
-      return {
+      loaded = {
         ...DEFAULT_CONFIG,
         ...parsed,
         customProfiles: Array.isArray(parsed.customProfiles) ? parsed.customProfiles : []
@@ -35,7 +43,16 @@ export function loadConfig() {
   } catch (err) {
     console.warn('[config] Failed to read config.json, using defaults:', err.message);
   }
-  return { ...DEFAULT_CONFIG };
+
+  // Always enforce a generated 6-digit PIN unless explicitly configured
+  if (!loaded.pin || !String(loaded.pin).trim()) {
+    loaded.pin = generatePin();
+    saveConfig(loaded);
+  } else if (!existed) {
+    saveConfig(loaded);
+  }
+
+  return loaded;
 }
 
 export function saveConfig(nextConfig) {

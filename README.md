@@ -77,13 +77,20 @@
 
 ---
 
-## Dùng từ xa qua 4G / 5G (Remote Access)
+## Bảo mật (Không cần Tailscale)
 
-Để dùng Anti-Mobile khi ra ngoài (khác mạng Wi-Fi), bạn có thể dùng miễn phí một trong hai cách sau:
-- **Tailscale** (khuyên dùng, bảo mật): Cài Tailscale trên PC và điện thoại, sau đó mở `http://<Tailscale-IP>:4500`.
-- **Cloudflare Tunnel**: Chạy `cloudflared tunnel --url http://localhost:4500` để lấy link HTTPS tạm thời.
+Anti-Mobile được bảo vệ nhiều lớp ngay khi khởi động:
+- **Mã PIN ghép nối 6 số tự động bật mặc định**: Mỗi lần cài mới, server tự sinh mã PIN 6 số ngẫu nhiên (hiện trên màn hình PC).
+- **Chống dò mật khẩu (Rate Limiting)**: Nhập sai PIN **5 lần** sẽ tự động khóa IP trong **15 phút** (`HTTP 429`), so sánh PIN bằng `crypto.timingSafeEqual`.
+- **Session Token riêng cho từng thiết bị**: Sau khi nhập PIN đúng, điện thoại nhận token ngẫu nhiên (lưu dưới dạng hash SHA-256 trên PC, không lưu mã PIN thô trên điện thoại). Bạn có thể xem và **Thu hồi (Revoke)** quyền từng thiết bị ngay trong **Settings**.
+- **Giới hạn CORS & Security Headers**: Chỉ cho phép truy cập từ app mobile, mạng LAN nội bộ hoặc Cloudflare Tunnel HTTPS (`*.trycloudflare.com`), kèm `X-Content-Type-Options: nosniff` và `Referrer-Policy: no-referrer`.
 
-*(Mẹo: Khi mở ra ngoài Internet, hãy vào **Cài đặt** trong app để đặt **Mã PIN 6 số** bảo vệ.)*
+### Dùng từ xa qua 4G / 5G (Không cần Tailscale)
+- Khuyên dùng **Cloudflare Tunnel** (miễn phí, mã hóa HTTPS đầu-cuối, không cần cài VPN hay mở cổng router):
+  ```bash
+  cloudflared tunnel --url http://127.0.0.1:4500
+  ```
+  Sau đó dán link `https://...trycloudflare.com` vào app trên điện thoại và nhập mã PIN 6 số là dùng an toàn mọi lúc mọi nơi.
 
 ---
 

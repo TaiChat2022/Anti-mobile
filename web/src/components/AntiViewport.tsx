@@ -84,6 +84,7 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
 
   // Inline Settings tab state
   const [config, setConfig] = useState<AppConfig | null>(null);
+  const [devices, setDevices] = useState<Array<{ id: string; ip: string; userAgent: string }>>([]);
   const [savingConfig, setSavingConfig] = useState(false);
   const [configMsg, setConfigMsg] = useState('');
 
@@ -149,6 +150,10 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
     apiFetch('/api/config')
       .then((r) => r.json())
       .then((d) => setConfig(d))
+      .catch(() => {});
+    apiFetch('/api/auth/devices')
+      .then((r) => r.json())
+      .then((d) => setDevices(Array.isArray(d.devices) ? d.devices : []))
       .catch(() => {});
   }, [activeTab]);
 
@@ -780,7 +785,32 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
             )}
           </div>
 
-          <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-2">
+          <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-2.5">
+            <h3 className="text-xs font-semibold text-zinc-200">
+              Thiết bị đang ghép nối ({devices.length})
+            </h3>
+            <div className="space-y-1.5">
+              {devices.map((d) => (
+                <div
+                  key={d.id}
+                  className="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0 pr-2">
+                    <p className="text-zinc-200 truncate">{d.ip}</p>
+                    <p className="text-[10px] text-zinc-500 truncate">{d.userAgent}</p>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      await apiFetch(`/api/auth/devices/${encodeURIComponent(d.id)}`, { method: 'DELETE' });
+                      setDevices((prev) => prev.filter((x) => x.id !== d.id));
+                    }}
+                    className="px-2 py-1 rounded-lg bg-red-500/15 text-red-400 text-[11px] shrink-0"
+                  >
+                    Thu hồi
+                  </button>
+                </div>
+              ))}
+            </div>
             <button
               onClick={onExit}
               className="w-full py-2.5 rounded-xl bg-zinc-800 text-zinc-200 text-xs font-medium"

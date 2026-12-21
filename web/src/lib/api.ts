@@ -1,5 +1,5 @@
 const SERVER_URL_KEY = 'anti_mobile_server_url';
-const PIN_STORAGE_KEY = 'anti_mobile_pin';
+const TOKEN_STORAGE_KEY = 'anti_mobile_token';
 const RECENT_SERVERS_KEY = 'anti_mobile_recent_servers';
 
 export function getRecentServers(): string[] {
@@ -47,28 +47,28 @@ export function setServerUrl(url: string): void {
   }
 }
 
-export function getStoredPin(): string {
-  return localStorage.getItem(PIN_STORAGE_KEY) || '';
+export function getStoredToken(): string {
+  return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
 }
 
-export function setStoredPin(pin: string): void {
-  if (pin && pin !== 'none') {
-    localStorage.setItem(PIN_STORAGE_KEY, pin);
+export function setStoredToken(token: string): void {
+  if (token) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
   } else {
-    localStorage.removeItem(PIN_STORAGE_KEY);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
   }
 }
 
-export function apiUrl(path: string, includePinQuery = false): string {
+export function apiUrl(path: string, includeTokenQuery = false): string {
   const base = getServerUrl();
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   let full = base ? `${base}${cleanPath}` : cleanPath;
 
-  if (includePinQuery) {
-    const pin = getStoredPin();
-    if (pin) {
+  if (includeTokenQuery) {
+    const token = getStoredToken();
+    if (token) {
       const sep = full.includes('?') ? '&' : '?';
-      full = `${full}${sep}pin=${encodeURIComponent(pin)}`;
+      full = `${full}${sep}token=${encodeURIComponent(token)}`;
     }
   }
   return full;
@@ -76,13 +76,18 @@ export function apiUrl(path: string, includePinQuery = false): string {
 
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers || {});
-  const pin = getStoredPin();
-  if (pin && !headers.has('x-anti-pin')) {
-    headers.set('x-anti-pin', pin);
+  const token = getStoredToken();
+  if (token && !headers.has('authorization')) {
+    headers.set('authorization', `Bearer ${token}`);
   }
-  return fetch(apiUrl(path), {
+  const res = await fetch(apiUrl(path), {
     ...init,
     headers,
     credentials: 'include'
   });
+
+  if (res.status === 401 && !path.startsWith('/api/auth/verify')) {
+    setStoredToken('');
+  }
+  return res;
 }
