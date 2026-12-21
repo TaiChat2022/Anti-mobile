@@ -1,0 +1,12 @@
+{
+  "appId": "app.antimobile.client",
+  "appName": "Anti-Mobile",
+  "webDir": "web/dist",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}

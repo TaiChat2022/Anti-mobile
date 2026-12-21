@@ -1,0 +1,261 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import cors from 'cors';
+import QRCode from 'qrcode';
+import { ROOT_DIR, loadConfig, saveConfig, findAgyBinary, getLanUrls } from './config.mjs';
+import { listProfiles, runAgyCommand } from './profiles.mjs';
+import { HubManager, attachHubProxy } from './hubManager.mjs';
+import { handleSingleStream, handleSequenceStream } from './streamRunner.mjs';
+import { createAuthCheck, isPinEnabled, requireAuthMiddleware } from './auth.mjs';
+
+let currentConfig = loadConfig();
+const hubManager = new HubManager();
+const authCheck = createAuthCheck(() => currentConfig);
+const requireAuth = requireAuthMiddleware(authCheck);
+
+const app = express();
+app.use(cors({ origin: true, credentials: true }));
+app.use(express.json({ limit: '2mb' }));
+
+// Public health check
+app.get('/api/health', (req, res) => {
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+  res.json({
+    ok: true,
+    version: '1.0.0',
+    pinRequired: isPinEnabled(currentConfig),
+    authenticated: authCheck(req),
+    agyDetected: Boolean(agyPath),
+    agyPath: agyPath || null
+  });
+});
+
+// Verify PIN and set HttpOnly cookie for seamless iframe/WebSocket hub access
+app.post('/api/auth/verify', (req, res) => {
+  const { pin } = req.body || {};
+  if (!isPinEnabled(currentConfig) || String(pin || '') === String(currentConfig.pin)) {
+    if (isPinEnabled(currentConfig)) {
+      res.setHeader(
+        'Set-Cookie',
+        `anti_pin=${encodeURIComponent(String(currentConfig.pin))}; Path=/; HttpOnly; SameSite=Lax`
+      );
+    }
+    return res.json({ ok: true });
+  }
+  return res.status(401).json({ ok: false, error: 'Invalid PIN' });
+});
+
+// Config endpoints
+app.get('/api/config', requireAuth, (_req, res) => {
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+  res.json({
+    ...currentConfig,
+    detectedAgyPath: agyPath
+  });
+});
+
+app.put('/api/config', requireAuth, (req, res) => {
+  const body = req.body || {};
+  const next = {
+    ...currentConfig,
+    profilesDir: typeof body.profilesDir === 'string' ? body.profilesDir.trim() : currentConfig.profilesDir,
+    defaultWorkspace: typeof body.defaultWorkspace === 'string' ? body.defaultWorkspace.trim() : currentConfig.defaultWorkspace,
+    agyPath: typeof body.agyPath === 'string' ? body.agyPath.trim() : currentConfig.agyPath,
+    pin: typeof body.pin === 'string' ? (body.pin.trim() || 'none') : currentConfig.pin,
+    customProfiles: Array.isArray(body.customProfiles) ? body.customProfiles : currentConfig.customProfiles
+  };
+  currentConfig = saveConfig(next);
+  res.json(currentConfig);
+});
+
+// QR & LAN URLs
+app.get('/api/qr', requireAuth, async (_req, res) => {
+  const urls = getLanUrls(currentConfig.port);
+  const primaryUrl = urls[0];
+  try {
+    const qrDataUrl = await QRCode.toDataURL(primaryUrl, { width: 280, margin: 2 });
+    res.json({ urls, primaryUrl, qrDataUrl });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Profiles
+app.get('/api/profiles', requireAuth, (_req, res) => {
+  const profiles = listProfiles(currentConfig);
+  const statuses = hubManager.getAllStatuses();
+  res.json({
+    profiles: profiles.map((p) => ({
+      ...p,
+      hub: statuses[p.id] || { status: 'stopped', port: null, pid: null, logs: [] }
+    }))
+  });
+});
+
+function resolveProfile(profileId) {
+  return listProfiles(currentConfig).find((p) => p.id === profileId);
+}
+
+// Hub lifecycle
+app.post('/api/profiles/:id/hub/start', requireAuth, async (req, res) => {
+  const profile = resolveProfile(req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Profile not found' });
+
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+  const workspaceDir = req.body?.workspaceDir || currentConfig.defaultWorkspace || '';
+  try {
+    const hub = await hubManager.startHub(agyPath, profile, workspaceDir);
+    res.json({ profileId: profile.id, hub });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/profiles/:id/hub/stop', requireAuth, (req, res) => {
+  const stopped = hubManager.stopHub(req.params.id);
+  res.json({ stopped });
+});
+
+// Models, Usage, Conversations
+app.get('/api/profiles/:id/models', requireAuth, async (req, res) => {
+  const profile = resolveProfile(req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Profile not found' });
+
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+  try {
+    const { stdout } = await runAgyCommand(agyPath, ['models'], { profile, timeoutMs: 15000 });
+    const models = [];
+    for (const line of stdout.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('Fetching')) continue;
+      const parts = trimmed.split(/\t+/);
+      if (parts.length >= 2) {
+        models.push({ id: parts[0].trim(), label: parts[1].trim() });
+      }
+    }
+    res.json({ models });
+  } catch (err) {
+    res.status(500).json({ error: err.message, models: [] });
+  }
+});
+
+app.get('/api/profiles/:id/usage', requireAuth, async (req, res) => {
+  const profile = resolveProfile(req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Profile not found' });
+
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+  try {
+    const { stdout, stderr } = await runAgyCommand(agyPath, ['usage'], { profile, timeoutMs: 15000 });
+    res.json({ output: (stdout || stderr).trim() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/profiles/:id/conversations', requireAuth, async (req, res) => {
+  const profile = resolveProfile(req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Profile not found' });
+
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+  try {
+    const { stdout, stderr } = await runAgyCommand(agyPath, ['conversations', 'list'], { profile, timeoutMs: 15000 });
+    res.json({ output: (stdout || stderr).trim() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Single-account streaming chat
+app.post('/api/profiles/:id/chat/stream', requireAuth, async (req, res) => {
+  const profile = resolveProfile(req.params.id);
+  if (!profile) return res.status(404).json({ error: 'Profile not found' });
+  const prompt = req.body?.prompt;
+  if (!prompt || typeof prompt !== 'string') {
+    return res.status(400).json({ error: 'prompt is required' });
+  }
+
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+  await handleSingleStream(req, res, {
+    agyPath,
+    profile,
+    body: {
+      ...req.body,
+      workspaceDir: req.body.workspaceDir || currentConfig.defaultWorkspace || ''
+    }
+  });
+});
+
+// Multi-Anti Sequential runner
+app.post('/api/sequence/run', requireAuth, async (req, res) => {
+  const profileIds = Array.isArray(req.body?.profileIds) ? req.body.profileIds : [];
+  const allProfiles = listProfiles(currentConfig);
+  const selected = profileIds
+    .map((id) => allProfiles.find((p) => p.id === id))
+    .filter(Boolean);
+
+  if (selected.length === 0) {
+    return res.status(400).json({ error: 'At least one valid profileId is required' });
+  }
+
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+  await handleSequenceStream(req, res, {
+    agyPath,
+    profiles: selected,
+    body: {
+      ...req.body,
+      workspaceDir: req.body.workspaceDir || currentConfig.defaultWorkspace || ''
+    }
+  });
+});
+
+const httpServer = http.createServer(app);
+attachHubProxy(app, httpServer, hubManager, authCheck);
+
+// Serve built PWA frontend
+const webDistDir = path.join(ROOT_DIR, 'web', 'dist');
+if (fs.existsSync(webDistDir)) {
+  app.use(express.static(webDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/hub')) return next();
+    res.sendFile(path.join(webDistDir, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res.send('Anti-Mobile server is running. Build the web app with `npm run build` or run `npm run dev`.');
+  });
+}
+
+const port = currentConfig.port || 4500;
+httpServer.listen(port, '0.0.0.0', async () => {
+  const urls = getLanUrls(port);
+  const agyPath = findAgyBinary(currentConfig.agyPath);
+
+  console.log('\n==================================================');
+  console.log('  Anti-Mobile Bridge Server (Android & iOS PWA)');
+  console.log('==================================================');
+  console.log(`  Local:    http://127.0.0.1:${port}`);
+  for (const url of urls) {
+    console.log(`  Mobile:   ${url}`);
+  }
+  console.log(`  PIN:      ${isPinEnabled(currentConfig) ? currentConfig.pin : 'Disabled (open on LAN)'}`);
+  console.log(`  agy CLI:  ${agyPath || 'Not found (configure in Settings)'}`);
+  console.log(`  Profiles: ${currentConfig.profilesDir || '(Default account only)'}`);
+  console.log('--------------------------------------------------');
+  try {
+    const asciiQr = await QRCode.toString(urls[0], { type: 'terminal', small: true });
+    console.log(asciiQr);
+  } catch {}
+  console.log('  Scan the QR code above with your phone camera!\n');
+});
+
+function shutdown() {
+  console.log('\n[server] Stopping all Antigravity Hub processes...');
+  hubManager.stopAll();
+  httpServer.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2000);
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
