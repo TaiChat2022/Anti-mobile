@@ -659,7 +659,7 @@ fn schedule_auto_tick() {
             launch_single_by_id(&id, true);
         }
     }));
-    bridge::set_timeout(&closure, 1000);
+    bridge::set_timeout(closure.as_ref().unchecked_ref(), 1000);
     closure.forget();
 }
 

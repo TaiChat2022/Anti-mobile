@@ -18,5 +18,5 @@ extern "C" {
     pub fn get_native_index_raw() -> i32;
 
     #[wasm_bindgen(js_name = setTimeout)]
-    pub fn set_timeout(closure: &Closure<dyn FnMut()>, millis: i32) -> i32;
+    pub fn set_timeout(handler: &js_sys::Function, millis: i32) -> i32;
 }
