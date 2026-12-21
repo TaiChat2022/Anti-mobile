@@ -1,7 +1,33 @@
-# Anti-Mobile
+<div align="center">
+  <img src="web/public/icon.svg" width="96" height="96" alt="Anti-Mobile" />
+  <h1>Anti-Mobile — Google Antigravity cho Android &amp; iOS</h1>
+  <p>
+    Ứng dụng miễn phí (MIT), mã nguồn mở cho phép chạy <strong>100% Google Antigravity</strong> trên điện thoại
+    <strong>Android &amp; iOS</strong>,<br/>
+    hỗ trợ chọn <strong>1 tài khoản</strong> hoặc <strong>Multi-Anti (chọn nhiều tài khoản chạy liên tiếp)</strong>
+    qua <code>agy</code> CLI chính thức.
+  </p>
 
-**Free, open-source (MIT) Android & iOS mobile app for Google Antigravity.**  
-Run 100% Antigravity on your phone with **Single-Account** selection or **Multi-Anti Sequential** (chọn nhiều tài khoản Antigravity chạy liên tiếp), powered by the official `agy` CLI.
+  <p>
+    <a href="https://github.com/TaiChat2022/Anti-mobile/archive/refs/heads/main.zip">
+      <img src="assets/btn-download.svg" height="62" alt="Tải về Anti-Mobile (.zip)" />
+    </a>
+    &nbsp;&nbsp;
+    <a href="https://github.com/TaiChat2022/Anti-mobile/releases">
+      <img src="assets/btn-releases.svg" height="62" alt="Xem bản Release" />
+    </a>
+  </p>
+
+  <p>
+    <a href="https://github.com/TaiChat2022/Anti-mobile/archive/refs/heads/main.zip">⬇️ Tải trực tiếp (.zip)</a>
+    &nbsp;•&nbsp;
+    <a href="#cài-app-lên-điện-thoại-android--ios">📱 Cài lên Android &amp; iOS</a>
+    &nbsp;•&nbsp;
+    <a href="#cài-đặt--chạy-nhanh--quick-start">🚀 Chạy nhanh</a>
+    &nbsp;•&nbsp;
+    <a href="#dùng-từ-xa-qua-4g--5g-remote-access">🌐 Dùng từ xa 4G/5G</a>
+  </p>
+</div>
 
 ---
 
