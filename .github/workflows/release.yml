@@ -96,6 +96,10 @@ jobs:
           xcodebuild -project AntiMobile.xcodeproj -scheme AntiMobile -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" AD_HOC_CODE_SIGNING_ALLOWED=YES build
           mkdir -p ../dist Payload
           cp -R build/Build/Products/Release-iphoneos/AntiMobile.app Payload/AntiMobile.app
+          if [ ! -f Payload/AntiMobile.app/www/index.html ]; then
+            cp -R AntiMobile/www Payload/AntiMobile.app/www
+          fi
+          test -f Payload/AntiMobile.app/www/index.html
           zip -r ../dist/Anti-Mobile-iOS-Unsigned.ipa Payload
           rm -rf Payload
 

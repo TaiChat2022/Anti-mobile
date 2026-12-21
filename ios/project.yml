@@ -11,14 +11,14 @@ targets:
       - path: AntiMobile
         excludes:
           - www
-    resources:
       - path: AntiMobile/www
         type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.antimobile.client
-        MARKETING_VERSION: "2.1.0"
-        CURRENT_PROJECT_VERSION: "210"
+        MARKETING_VERSION: "2.1.1"
+        CURRENT_PROJECT_VERSION: "211"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "Anti-Mobile"
         INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent

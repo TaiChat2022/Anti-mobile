@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="285" height="72" viewBox="0 0 285 72" fill="none">
-  <rect x="1" y="1" width="283" height="70" rx="14" fill="#18181b" stroke="#52525b" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="72" viewBox="0 0 300 72" fill="none">
+  <rect x="1" y="1" width="298" height="70" rx="14" fill="#18181b" stroke="#52525b" stroke-width="1.5"/>
   <circle cx="36" cy="36" r="18" fill="#27272a"/>
   <path d="M36 25l8 4.5v11l-8 4.5-8-4.5v-11L36 25zm0 0v10m8-5.5l-8 5.5-8-5.5" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="64" y="32" fill="#f4f4f5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="14" font-weight="700">TẢI iOS (.IPA)</text>
-  <text x="64" y="50" fill="#a1a1aa" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="500">iPhone / iPad • AltStore / Sideloadly / PWA</text>
+  <text x="64" y="32" fill="#f4f4f5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="14.5" font-weight="700">2. TẢI iOS (.IPA)</text>
+  <text x="64" y="50" fill="#a1a1aa" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="500">iPhone / iPad • Cài file .IPA (AltStore / Sideloadly)</text>
 </svg>

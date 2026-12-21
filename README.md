@@ -7,27 +7,30 @@
   </p>
 
   <p>
-    <a href="https://taichat2022.github.io/Anti-mobile/">
-      <img src="assets/btn-pwa.svg" height="62" alt="Mở ngay / Cài PWA (Free)" />
-    </a>
-    &nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-Android.apk">
-      <img src="assets/btn-android.svg" height="62" alt="Tải Android (.apk)" />
+      <img src="assets/btn-android.svg" height="62" alt="1. Tải Android (.apk)" />
     </a>
-    &nbsp;
+    &nbsp;&nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-iOS-Unsigned.ipa">
-      <img src="assets/btn-ios.svg" height="62" alt="Tải iOS (.ipa)" />
+      <img src="assets/btn-ios.svg" height="62" alt="2. Tải iOS (.ipa)" />
     </a>
   </p>
 
   <p>
-    <a href="https://taichat2022.github.io/Anti-mobile/">🌐 Mở trực tiếp trên Điện thoại</a>
+    <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-Android.apk">🤖 Tải file 1: Android (.apk)</a>
     &nbsp;•&nbsp;
-    <a href="https://github.com/TaiChat2022/Anti-mobile/releases">📦 Releases (.apk / .ipa)</a>
+    <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-iOS-Unsigned.ipa">🍎 Tải file 2: iOS (.ipa)</a>
     &nbsp;•&nbsp;
-    <a href="https://github.com/TaiChat2022/Anti-mobile/actions">⚙️ GitHub Actions</a>
+    <a href="https://github.com/TaiChat2022/Anti-mobile/releases">📦 Tất cả bản Releases</a>
   </p>
 </div>
+
+---
+
+## Cài đặt nhanh trên Điện thoại
+
+1. **Android**: Tải file **`Anti-Mobile-Android.apk`** về máy và bấm cài đặt trực tiếp *(nếu dùng máy Samsung bị "Tự động chặn", tắt tạm trong Cài đặt → Bảo mật và quyền riêng tư → Tự động chặn rồi cài)*.
+2. **iOS (iPhone / iPad)**: Tải file **`Anti-Mobile-iOS-Unsigned.ipa`** và cài qua **AltStore**, **Sideloadly**, hoặc **TrollStore**.
 
 ---
 
