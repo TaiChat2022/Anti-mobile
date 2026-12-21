@@ -9,9 +9,9 @@ android {
     defaultConfig {
         applicationId "app.antimobile.client"
         minSdk 26
-        targetSdk 35
-        versionCode 220
-        versionName "2.2.0"
+        targetSdk 28
+        versionCode 230
+        versionName "2.3.0"
     }
 
     compileOptions {

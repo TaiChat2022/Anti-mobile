@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="assets/icon.svg" width="96" height="96" alt="Anti-Mobile" />
+  <img src="assets/logo.png" width="108" height="108" alt="Anti-Mobile" />
   <h1>Anti-Mobile — 100% Native Rust cho Android &amp; iOS</h1>
   <p>
-    <strong>0% WebView • 0% JavaScript • 0% TypeScript • 0% Node.js • Không cần PC</strong><br/>
-    Toàn bộ lõi xử lý viết bằng <strong>Rust thuần (ARM64 JNI &amp; Static FFI)</strong> kết hợp giao diện <strong>Native Android &amp; SwiftUI 120Hz</strong> khởi động tức thì (&lt; 15ms).<br/>
-    Chỉ chọn <strong>1 tài khoản</strong> hoặc <strong>Multi-Anti (nhiều tài khoản liên tiếp)</strong>, phần còn lại chạy <strong>100% Google Antigravity Cloud</strong> (<code>antigravity.google.com</code>).
+    <strong>Phần mềm hỗ trợ mã nguồn mở (MIT), miễn phí 100%</strong> • <strong>0% WebView • 0% JS/TS • Không vi phạm bản quyền</strong><br/>
+    Hỗ trợ cài/cập nhật <strong>Antigravity Local chính chủ</strong> trên Android ARM64, <strong>Đồng bộ Conversation với PC</strong> (Remote Control),<br/>
+    chọn <strong>1 tài khoản</strong> hoặc <strong>Multi-Anti (nhiều tài khoản liên tiếp)</strong> với song ngữ <strong>🇻🇳 Tiếng Việt có dấu &amp; 🇺🇸 English</strong>.
   </p>
 
   <p>
@@ -28,22 +28,26 @@
 
 ---
 
+## 3 Chế độ sử dụng linh hoạt
+
+1. **📱 Local chính chủ trên điện thoại (Android ARM64)**:
+   - App **không** chứa sẵn mã nguồn/binary độc quyền — khi bạn bấm **Tải & Cài chính chủ** (hoặc **Cập nhật chính chủ**), app sẽ tải trực tiếp bộ cài Android ARM64 chính thức từ máy chủ Google (`storage.googleapis.com/antigravity-public/...`), kiểm tra chữ ký **SHA-512**, cô lập từng tài khoản theo thư mục riêng và chạy ngay trên `127.0.0.1` (chỉ mở HTTP loopback cục bộ qua `network_security_config.xml`).
+2. **💻 Đồng bộ Conversation với PC**:
+   - Trên Antigravity PC bật **Settings → Application → Enable Remote Control** (hoặc `/remote-control`).
+   - Khi mở trên điện thoại, chọn tên máy PC ở góc trên trái để xem & tiếp tục toàn bộ hội thoại từ PC, hoặc gắn trực tiếp link `antigravity.google.com/r/...` vào từng tài khoản.
+3. **☁️ Cloud (`antigravity.google.com`)**:
+   - Chạy thẳng môi trường đám mây của Google khi không bật máy tính.
+
+---
+
 ## Cài đặt nhanh trên Điện thoại
 
-1. **Android**: Tải file **`Anti-Mobile-Android.apk`** về máy và bấm cài đặt trực tiếp *(nếu dùng máy Samsung bị "Tự động chặn", tắt tạm trong Cài đặt → Bảo mật và quyền riêng tư → Tự động chặn rồi cài)*.
-2. **iOS (iPhone / iPad)**: Tải file **`Anti-Mobile-iOS-Unsigned.ipa`** và cài qua **AltStore**, **Sideloadly**, hoặc **TrollStore**.
+- **Android**: Tải **`Anti-Mobile-Android.apk`** và bấm cài trực tiếp *(nếu máy Samsung bật "Tự động chặn", tắt tạm trong Cài đặt → Bảo mật và quyền riêng tư → Tự động chặn rồi cài)*.
+- **iOS (iPhone / iPad)**: Tải **`Anti-Mobile-iOS-Unsigned.ipa`** và cài qua **AltStore**, **Sideloadly**, hoặc **TrollStore**.
 
 ---
 
-## Kiến trúc 100% Native Rust (Mở tức thì & Siêu mượt)
+## Tuyên bố miễn trừ & Bản quyền (MIT — Free 100%)
 
-- **`crates/anti-core`**: Toàn bộ state machine, bộ quản lý chuỗi **Multi-Anti**, sinh URL Antigravity Cloud viết bằng Rust thuần.
-- **`crates/anti-jni`**: Thư viện native Android **`libanti_jni.so`** (`arm64-v8a` & `x86_64`) gọi trực tiếp từ Native Android UI & Custom Tabs.
-- **`crates/anti-ffi`**: Thư viện tĩnh iOS ARM64 **`libanti_ffi.a`** liên kết trực tiếp vào app **SwiftUI 120Hz**.
-- **Pre-warmed Custom Tabs (Android)**: Tự động làm nóng kết nối tới `antigravity.google.com` ngay khi mở app, giúp vào Antigravity nhanh gấp đôi và hỗ trợ nút **⚡ Acc tiếp** ngay trên thanh công cụ.
-
----
-
-## License
-
-MIT — Free for everyone.
+- **Anti-Mobile** là công cụ hỗ trợ mã nguồn mở độc lập theo giấy phép **MIT**, hoàn toàn **miễn phí cho mọi người**.
+- Ứng dụng không chỉnh sửa, không bẻ khóa, không phân phối lại binary của Google Antigravity — mọi thao tác đăng nhập, đồng bộ hội thoại và tải bản cập nhật Local đều sử dụng trực tiếp hệ thống chính chủ của Google Antigravity.

@@ -32,17 +32,17 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.parseColor("#09090B");
-    private static final int CARD = Color.parseColor("#121216");
-    private static final int CARD_SELECTED = Color.parseColor("#172554");
-    private static final int BORDER = Color.parseColor("#27272A");
-    private static final int BORDER_SELECTED = Color.parseColor("#3B82F6");
+    private static final int BG = Color.parseColor("#0B0D12");
+    private static final int CARD = Color.parseColor("#131720");
+    private static final int CARD_SELECTED = Color.parseColor("#132A24");
+    private static final int BORDER = Color.parseColor("#232938");
+    private static final int BORDER_SELECTED = Color.parseColor("#10B981");
     private static final int TEXT = Color.parseColor("#F4F4F5");
     private static final int MUTED = Color.parseColor("#A1A1AA");
     private static final int DIM = Color.parseColor("#71717A");
-    private static final int BLUE = Color.parseColor("#2563EB");
-    private static final int SKY = Color.parseColor("#38BDF8");
-    private static final int EMERALD = Color.parseColor("#34D399");
+    private static final int EMERALD = Color.parseColor("#10B981");
+    private static final int VIOLET = Color.parseColor("#8B5CF6");
+    private static final int TEAL = Color.parseColor("#14B8A6");
 
     private LinearLayout rootLayout;
     private LinearLayout dynamicBody;
@@ -152,6 +152,7 @@ public class MainActivity extends Activity {
             JSONObject st = out.optJSONObject("state");
             int curIdx = st != null ? st.optInt("currentIndex", 0) : 0;
             String savedPrompt = st != null ? st.optString("savedPrompt", "") : "";
+            boolean isVi = st == null || "vi".equals(st.optString("language", "vi"));
 
             prefs.edit()
                     .putString(AntiCustomTabsLauncher.KEY_STATE, nextStateJson)
@@ -167,11 +168,21 @@ public class MainActivity extends Activity {
                     if (cm != null) {
                         cm.setPrimaryClip(ClipData.newPlainText("Anti-Mobile Prompt", prompt));
                     }
-                    Toast.makeText(this, "Da copy san Prompt vao Clipboard!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, isVi ? "Đã copy sẵn Prompt vào Clipboard!" : "Prompt copied to Clipboard!", Toast.LENGTH_SHORT).show();
                 }
             }
 
-            if (out.has("launchUrl") && !out.isNull("launchUrl")) {
+            if (out.has("launchLocalAccount") && !out.isNull("launchLocalAccount")) {
+                JSONObject localAcc = out.optJSONObject("launchLocalAccount");
+                if (localAcc != null) {
+                    LocalEngineManager.launchLocalAccount(
+                            this,
+                            localAcc.optString("id", "acc-0"),
+                            localAcc.optString("name", "Antigravity"),
+                            isVi
+                    );
+                }
+            } else if (out.has("launchUrl") && !out.isNull("launchUrl")) {
                 String url = out.optString("launchUrl", "");
                 if (!url.isEmpty()) {
                     AntiCustomTabsLauncher.launch(this, url);
@@ -200,9 +211,14 @@ public class MainActivity extends Activity {
         floatingBar.removeAllViews();
 
         JSONObject state = lastOutput.optJSONObject("state");
-        if (state == null) return;
+        JSONObject str = lastOutput.optJSONObject("strings");
+        if (state == null || str == null) return;
+
         JSONArray accounts = state.optJSONArray("accounts");
         JSONArray multiOrder = state.optJSONArray("multiOrder");
+        String language = state.optString("language", "vi");
+        boolean isVi = "vi".equals(language);
+        String runTarget = state.optString("runTarget", "pcsync");
         String mode = state.optString("mode", "single");
         boolean activeMulti = state.optBoolean("activeMulti", false);
         String savedPrompt = state.optString("savedPrompt", "");
@@ -212,11 +228,11 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16), dp(14), dp(16), dp(12));
+        header.setPadding(dp(16), dp(12), dp(16), dp(10));
 
         ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_launcher);
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        icon.setImageResource(R.drawable.ic_launcher_logo);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(38), dp(38));
         iconLp.rightMargin = dp(10);
         header.addView(icon, iconLp);
 
@@ -228,20 +244,39 @@ public class MainActivity extends Activity {
         title.setTextSize(16);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         TextView sub = new TextView(this);
-        sub.setText("100% Antigravity Cloud • Pure Native Rust");
+        sub.setText(str.optString("subtitle"));
         sub.setTextColor(EMERALD);
-        sub.setTextSize(11);
+        sub.setTextSize(10);
         brandCol.addView(title);
         brandCol.addView(sub);
         header.addView(brandCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
+        Button langBtn = new Button(this);
+        langBtn.setText(str.optString("langBadge", "🇻🇳 VI"));
+        langBtn.setTextColor(TEXT);
+        langBtn.setTextSize(11);
+        langBtn.setAllCaps(false);
+        langBtn.setBackground(rounded(CARD, BORDER, 10));
+        langBtn.setPadding(dp(8), dp(5), dp(8), dp(5));
+        langBtn.setMinWidth(0);
+        langBtn.setMinimumWidth(0);
+        langBtn.setMinHeight(0);
+        langBtn.setMinimumHeight(0);
+        langBtn.setOnClickListener(v -> dispatch("{\"type\":\"toggleLanguage\"}"));
+        LinearLayout.LayoutParams lgLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lgLp.rightMargin = dp(6);
+        header.addView(langBtn, lgLp);
+
         Button addGoogle = new Button(this);
-        addGoogle.setText("+ Google");
-        addGoogle.setTextColor(SKY);
-        addGoogle.setTextSize(12);
+        addGoogle.setText(str.optString("addGoogleBtn", "+ Google"));
+        addGoogle.setTextColor(TEAL);
+        addGoogle.setTextSize(11);
         addGoogle.setAllCaps(false);
-        addGoogle.setBackground(rounded(Color.parseColor("#18181B"), BORDER, 12));
-        addGoogle.setPadding(dp(10), dp(6), dp(10), dp(6));
+        addGoogle.setBackground(rounded(CARD, BORDER, 10));
+        addGoogle.setPadding(dp(9), dp(5), dp(9), dp(5));
+        addGoogle.setMinWidth(0);
+        addGoogle.setMinimumWidth(0);
         addGoogle.setMinHeight(0);
         addGoogle.setMinimumHeight(0);
         addGoogle.setOnClickListener(v -> dispatch("{\"type\":\"openAddGoogle\"}"));
@@ -254,14 +289,14 @@ public class MainActivity extends Activity {
         addSlot.setText("+");
         addSlot.setTextColor(TEXT);
         addSlot.setTextSize(17);
-        addSlot.setBackground(rounded(Color.parseColor("#18181B"), BORDER, 12));
+        addSlot.setBackground(rounded(CARD, BORDER, 10));
         addSlot.setPadding(0, 0, 0, 0);
         addSlot.setMinWidth(0);
         addSlot.setMinimumWidth(0);
         addSlot.setMinHeight(0);
         addSlot.setMinimumHeight(0);
-        addSlot.setOnClickListener(v -> openAccountDialog(null));
-        header.addView(addSlot, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        addSlot.setOnClickListener(v -> openAccountDialog(null, str));
+        header.addView(addSlot, new LinearLayout.LayoutParams(dp(34), dp(34)));
         dynamicBody.addView(header);
 
         // 2. Auto-open banner
@@ -269,24 +304,24 @@ public class MainActivity extends Activity {
             LinearLayout ab = new LinearLayout(this);
             ab.setOrientation(LinearLayout.HORIZONTAL);
             ab.setGravity(Gravity.CENTER_VERTICAL);
-            ab.setBackground(rounded(Color.parseColor("#172554"), SKY, 14));
-            ab.setPadding(dp(12), dp(10), dp(12), dp(10));
+            ab.setBackground(rounded(CARD_SELECTED, EMERALD, 14));
+            ab.setPadding(dp(12), dp(8), dp(12), dp(8));
             LinearLayout.LayoutParams abLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            abLp.setMargins(dp(16), dp(4), dp(16), dp(4));
+            abLp.setMargins(dp(16), dp(2), dp(16), dp(4));
 
             TextView abTxt = new TextView(this);
-            abTxt.setText("Dang tu mo 100% Antigravity sau " + autoCountdown + "s...");
+            abTxt.setText(str.optString("autoOpenPrefix") + " " + autoCountdown + "s...");
             abTxt.setTextColor(TEXT);
             abTxt.setTextSize(12);
             ab.addView(abTxt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
             Button cancelBtn = new Button(this);
-            cancelBtn.setText("Huy");
+            cancelBtn.setText(str.optString("cancelBtn"));
             cancelBtn.setTextColor(TEXT);
             cancelBtn.setTextSize(12);
             cancelBtn.setAllCaps(false);
-            cancelBtn.setBackground(rounded(Color.parseColor("#18181B"), 0, 8));
+            cancelBtn.setBackground(rounded(BG, 0, 8));
             cancelBtn.setMinHeight(0);
             cancelBtn.setMinimumHeight(0);
             cancelBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
@@ -295,16 +330,100 @@ public class MainActivity extends Activity {
             dynamicBody.addView(ab, abLp);
         }
 
-        // 3. Active Multi-Anti Banner
+        // 3. Run Target Bar: [📱 Local] [💻 Đồng bộ PC] [☁️ Cloud]
+        LinearLayout targetRow = new LinearLayout(this);
+        targetRow.setOrientation(LinearLayout.HORIZONTAL);
+        targetRow.setBackground(rounded(CARD, BORDER, 14));
+        targetRow.setPadding(dp(4), dp(4), dp(4), dp(4));
+        LinearLayout.LayoutParams trLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        trLp.setMargins(dp(16), dp(4), dp(16), dp(6));
+
+        addTargetBtn(targetRow, str.optString("targetLocal"), "local".equals(runTarget), EMERALD,
+                () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"local\"}"));
+        addTargetBtn(targetRow, str.optString("targetPcsync"), "pcsync".equals(runTarget), TEAL,
+                () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"pcsync\"}"));
+        addTargetBtn(targetRow, str.optString("targetCloud"), "cloud".equals(runTarget), VIOLET,
+                () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"cloud\"}"));
+        dynamicBody.addView(targetRow, trLp);
+
+        // 4. Contextual Target Info Card (Local Official Installer OR PC Sync Guide)
+        if ("local".equals(runTarget)) {
+            boolean installed = LocalEngineManager.isInstalled(this);
+            String ver = LocalEngineManager.getInstalledVersion(this);
+
+            LinearLayout lc = new LinearLayout(this);
+            lc.setOrientation(LinearLayout.HORIZONTAL);
+            lc.setGravity(Gravity.CENTER_VERTICAL);
+            lc.setBackground(rounded(CARD, installed ? EMERALD : BORDER, 14));
+            lc.setPadding(dp(12), dp(10), dp(12), dp(10));
+            LinearLayout.LayoutParams lcLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lcLp.setMargins(dp(16), 0, dp(16), dp(6));
+
+            LinearLayout lcMeta = new LinearLayout(this);
+            lcMeta.setOrientation(LinearLayout.VERTICAL);
+            TextView lcTitle = new TextView(this);
+            lcTitle.setText(str.optString("localCardTitle"));
+            lcTitle.setTextColor(TEXT);
+            lcTitle.setTextSize(12);
+            lcTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            TextView lcSub = new TextView(this);
+            lcSub.setText(installed
+                    ? str.optString("localInstalledPrefix") + " v" + (ver.isEmpty() ? "latest" : ver)
+                    : str.optString("localNotInstalled"));
+            lcSub.setTextColor(installed ? EMERALD : MUTED);
+            lcSub.setTextSize(11);
+            lcMeta.addView(lcTitle);
+            lcMeta.addView(lcSub);
+            lc.addView(lcMeta, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            Button upBtn = new Button(this);
+            upBtn.setText(installed ? str.optString("localUpdateBtn") : str.optString("localInstallBtn"));
+            upBtn.setTextColor(Color.WHITE);
+            upBtn.setTextSize(11);
+            upBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            upBtn.setAllCaps(false);
+            upBtn.setBackground(rounded(EMERALD, 0, 10));
+            upBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+            upBtn.setMinHeight(0);
+            upBtn.setMinimumHeight(0);
+            upBtn.setOnClickListener(v -> LocalEngineManager.checkAndUpdate(this, isVi, this::render));
+            lc.addView(upBtn);
+            dynamicBody.addView(lc, lcLp);
+        } else if ("pcsync".equals(runTarget)) {
+            LinearLayout pcCard = new LinearLayout(this);
+            pcCard.setOrientation(LinearLayout.VERTICAL);
+            pcCard.setBackground(rounded(CARD, BORDER, 14));
+            pcCard.setPadding(dp(12), dp(9), dp(12), dp(9));
+            LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            pcLp.setMargins(dp(16), 0, dp(16), dp(6));
+
+            TextView pcT = new TextView(this);
+            pcT.setText(str.optString("pcsyncGuideTitle"));
+            pcT.setTextColor(TEAL);
+            pcT.setTextSize(12);
+            pcT.setTypeface(Typeface.DEFAULT_BOLD);
+            TextView pcB = new TextView(this);
+            pcB.setText(str.optString("pcsyncGuideBody"));
+            pcB.setTextColor(MUTED);
+            pcB.setTextSize(11);
+            pcCard.addView(pcT);
+            pcCard.addView(pcB);
+            dynamicBody.addView(pcCard, pcLp);
+        }
+
+        // 5. Active Multi-Anti Banner
         JSONArray queue = lastOutput.optJSONArray("queue");
         if (activeMulti && queue != null && queue.length() > 0) {
             LinearLayout mb = new LinearLayout(this);
             mb.setOrientation(LinearLayout.VERTICAL);
-            mb.setBackground(rounded(Color.parseColor("#172554"), BORDER_SELECTED, 18));
-            mb.setPadding(dp(14), dp(12), dp(14), dp(12));
+            mb.setBackground(rounded(Color.parseColor("#1E1B4B"), VIOLET, 16));
+            mb.setPadding(dp(12), dp(10), dp(12), dp(10));
             LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            mbLp.setMargins(dp(16), dp(6), dp(16), dp(4));
+            mbLp.setMargins(dp(16), dp(2), dp(16), dp(4));
 
             LinearLayout mbTop = new LinearLayout(this);
             mbTop.setOrientation(LinearLayout.HORIZONTAL);
@@ -317,7 +436,7 @@ public class MainActivity extends Activity {
             mbTop.addView(mbTitle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView closeTxt = new TextView(this);
-            closeTxt.setText("Dong");
+            closeTxt.setText(str.optString("closeBtn"));
             closeTxt.setTextColor(MUTED);
             closeTxt.setTextSize(11);
             closeTxt.setPadding(dp(8), dp(2), dp(2), dp(2));
@@ -327,77 +446,77 @@ public class MainActivity extends Activity {
 
             LinearLayout ctrls = new LinearLayout(this);
             ctrls.setOrientation(LinearLayout.HORIZONTAL);
-            ctrls.setPadding(0, dp(10), 0, 0);
+            ctrls.setPadding(0, dp(8), 0, 0);
 
             Button prevBtn = new Button(this);
-            prevBtn.setText("<");
+            prevBtn.setText("‹");
             prevBtn.setTextColor(TEXT);
-            prevBtn.setBackground(rounded(Color.parseColor("#18181B"), BORDER, 12));
+            prevBtn.setBackground(rounded(BG, BORDER, 10));
             prevBtn.setMinHeight(0);
             prevBtn.setMinimumHeight(0);
             prevBtn.setOnClickListener(v -> dispatch("{\"type\":\"jumpMulti\",\"delta\":-1}"));
-            ctrls.addView(prevBtn, new LinearLayout.LayoutParams(dp(40), dp(38)));
+            ctrls.addView(prevBtn, new LinearLayout.LayoutParams(dp(38), dp(36)));
 
             Button nextBtn = new Button(this);
-            nextBtn.setText(lastOutput.optString("nextButtonLabel", "Acc tiep ->"));
+            nextBtn.setText(lastOutput.optString("nextButtonLabel"));
             nextBtn.setTextColor(Color.WHITE);
             nextBtn.setTextSize(12);
             nextBtn.setTypeface(Typeface.DEFAULT_BOLD);
             nextBtn.setAllCaps(false);
-            nextBtn.setBackground(rounded(BLUE, 0, 12));
+            nextBtn.setBackground(rounded(VIOLET, 0, 10));
             nextBtn.setMinHeight(0);
             nextBtn.setMinimumHeight(0);
             nextBtn.setOnClickListener(v -> dispatch("{\"type\":\"jumpMulti\",\"delta\":1}"));
-            LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(0, dp(38), 1f);
+            LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(0, dp(36), 1f);
             nextLp.setMargins(dp(8), 0, dp(8), 0);
             ctrls.addView(nextBtn, nextLp);
 
             Button reloadBtn = new Button(this);
             reloadBtn.setText("↻");
             reloadBtn.setTextColor(TEXT);
-            reloadBtn.setBackground(rounded(Color.parseColor("#18181B"), BORDER, 12));
+            reloadBtn.setBackground(rounded(BG, BORDER, 10));
             reloadBtn.setMinHeight(0);
             reloadBtn.setMinimumHeight(0);
             reloadBtn.setOnClickListener(v -> dispatch("{\"type\":\"jumpMulti\",\"delta\":0}"));
-            ctrls.addView(reloadBtn, new LinearLayout.LayoutParams(dp(40), dp(38)));
+            ctrls.addView(reloadBtn, new LinearLayout.LayoutParams(dp(38), dp(36)));
 
             mb.addView(ctrls);
             dynamicBody.addView(mb, mbLp);
         }
 
-        // 4. Mode Switcher
+        // 6. Mode Switcher (1 Tài khoản / Multi-Anti)
         LinearLayout seg = new LinearLayout(this);
         seg.setOrientation(LinearLayout.HORIZONTAL);
-        seg.setBackground(rounded(CARD, BORDER, 16));
+        seg.setBackground(rounded(CARD, BORDER, 14));
         seg.setPadding(dp(4), dp(4), dp(4), dp(4));
         LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        segLp.setMargins(dp(16), dp(8), dp(16), dp(6));
+        segLp.setMargins(dp(16), dp(2), dp(16), dp(4));
 
         boolean isMulti = "multi".equals(mode);
         Button btnSingle = new Button(this);
-        btnSingle.setText("1 Tai khoan");
+        btnSingle.setText(str.optString("modeSingle"));
         btnSingle.setAllCaps(false);
         btnSingle.setTextSize(12);
         btnSingle.setTypeface(Typeface.DEFAULT_BOLD);
         btnSingle.setTextColor(!isMulti ? Color.WHITE : MUTED);
-        btnSingle.setBackground(rounded(!isMulti ? Color.parseColor("#27272A") : Color.TRANSPARENT, 0, 12));
+        btnSingle.setBackground(rounded(!isMulti ? Color.parseColor("#232938") : Color.TRANSPARENT, 0, 10));
         btnSingle.setMinHeight(0);
         btnSingle.setMinimumHeight(0);
-        btnSingle.setPadding(0, dp(9), 0, dp(9));
+        btnSingle.setPadding(0, dp(8), 0, dp(8));
         btnSingle.setOnClickListener(v -> dispatch("{\"type\":\"setMode\",\"mode\":\"single\"}"));
         seg.addView(btnSingle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         Button btnMulti = new Button(this);
-        btnMulti.setText("Multi-Anti (Lien tiep)");
+        btnMulti.setText(str.optString("modeMulti"));
         btnMulti.setAllCaps(false);
         btnMulti.setTextSize(12);
         btnMulti.setTypeface(Typeface.DEFAULT_BOLD);
         btnMulti.setTextColor(isMulti ? Color.WHITE : MUTED);
-        btnMulti.setBackground(rounded(isMulti ? BLUE : Color.TRANSPARENT, 0, 12));
+        btnMulti.setBackground(rounded(isMulti ? VIOLET : Color.TRANSPARENT, 0, 10));
         btnMulti.setMinHeight(0);
         btnMulti.setMinimumHeight(0);
-        btnMulti.setPadding(0, dp(9), 0, dp(9));
+        btnMulti.setPadding(0, dp(8), 0, dp(8));
         btnMulti.setOnClickListener(v -> dispatch("{\"type\":\"setMode\",\"mode\":\"multi\"}"));
         seg.addView(btnMulti, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         dynamicBody.addView(seg, segLp);
@@ -409,8 +528,8 @@ public class MainActivity extends Activity {
         subRow.setPadding(dp(18), dp(2), dp(18), dp(4));
 
         TextView promptBtn = new TextView(this);
-        promptBtn.setText(showPromptBox ? "An Prompt nhap" : "Luu san Prompt khi doi acc");
-        promptBtn.setTextColor(SKY);
+        promptBtn.setText(showPromptBox ? str.optString("promptHide") : str.optString("promptShow"));
+        promptBtn.setTextColor(TEAL);
         promptBtn.setTextSize(11);
         promptBtn.setOnClickListener(v -> {
             showPromptBox = !showPromptBox;
@@ -419,7 +538,7 @@ public class MainActivity extends Activity {
         subRow.addView(promptBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         CheckBox autoChk = new CheckBox(this);
-        autoChk.setText("Tu mo khi vao app");
+        autoChk.setText(str.optString("autoOpenLabel"));
         autoChk.setTextColor(MUTED);
         autoChk.setTextSize(11);
         autoChk.setChecked(autoOpenLast);
@@ -431,7 +550,7 @@ public class MainActivity extends Activity {
         if (showPromptBox) {
             EditText promptEt = new EditText(this);
             promptEt.setText(savedPrompt);
-            promptEt.setHint("Nhap prompt nhap... tu dong copy vao Clipboard khi doi acc");
+            promptEt.setHint(str.optString("promptPlaceholder"));
             promptEt.setHintTextColor(DIM);
             promptEt.setTextColor(TEXT);
             promptEt.setTextSize(12);
@@ -460,26 +579,24 @@ public class MainActivity extends Activity {
         // Hint Row
         LinearLayout hintRow = new LinearLayout(this);
         hintRow.setOrientation(LinearLayout.HORIZONTAL);
-        hintRow.setPadding(dp(18), dp(4), dp(18), dp(6));
+        hintRow.setPadding(dp(18), dp(2), dp(18), dp(6));
         TextView hintTxt = new TextView(this);
-        hintTxt.setText(isMulti
-                ? "Cham theo thu tu de chay nhieu Anti lien tiep:"
-                : "Cham 1 tai khoan de mo 100% Antigravity:");
+        hintTxt.setText(isMulti ? str.optString("hintMulti") : str.optString("hintSingle"));
         hintTxt.setTextColor(MUTED);
         hintTxt.setTextSize(12);
         hintRow.addView(hintTxt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         if (isMulti && multiOrder != null && multiOrder.length() > 0) {
             TextView clr = new TextView(this);
-            clr.setText("Bo chon (" + multiOrder.length() + ")");
-            clr.setTextColor(SKY);
+            clr.setText(str.optString("clearSelection") + " (" + multiOrder.length() + ")");
+            clr.setTextColor(TEAL);
             clr.setTextSize(12);
             clr.setOnClickListener(v -> dispatch("{\"type\":\"clearMulti\"}"));
             hintRow.addView(clr);
         }
         dynamicBody.addView(hintRow);
 
-        // 5. Scrollable Account List
+        // 7. Scrollable Account List
         ScrollView sv = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -491,9 +608,9 @@ public class MainActivity extends Activity {
                 if (acc == null) continue;
                 String id = acc.optString("id");
                 String name = acc.optString("name");
-                String emailHint = acc.optString("emailHint");
+                String email = acc.optString("email");
                 int authUser = acc.optInt("authUser", 0);
-                String colorHex = acc.optString("color", "#3B82F6");
+                String colorHex = acc.optString("color", "#10B981");
 
                 int orderPos = -1;
                 if (isMulti && multiOrder != null) {
@@ -509,11 +626,11 @@ public class MainActivity extends Activity {
                 LinearLayout card = new LinearLayout(this);
                 card.setOrientation(LinearLayout.HORIZONTAL);
                 card.setGravity(Gravity.CENTER_VERTICAL);
-                card.setBackground(rounded(selected ? CARD_SELECTED : CARD, selected ? BORDER_SELECTED : BORDER, 18));
-                card.setPadding(dp(13), dp(13), dp(13), dp(13));
+                card.setBackground(rounded(selected ? CARD_SELECTED : CARD, selected ? BORDER_SELECTED : BORDER, 16));
+                card.setPadding(dp(12), dp(12), dp(12), dp(12));
                 LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                cardLp.bottomMargin = dp(10);
+                cardLp.bottomMargin = dp(8);
 
                 TextView avatar = new TextView(this);
                 avatar.setText(selected ? String.valueOf(orderPos + 1) : String.valueOf(authUser + 1));
@@ -521,7 +638,7 @@ public class MainActivity extends Activity {
                 avatar.setTextSize(14);
                 avatar.setTypeface(Typeface.DEFAULT_BOLD);
                 avatar.setGravity(Gravity.CENTER);
-                int avColor = Color.parseColor("#3B82F6");
+                int avColor = EMERALD;
                 try { avColor = Color.parseColor(colorHex); } catch (Exception ignored) {}
                 avatar.setBackground(rounded(avColor, 0, 12));
                 LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(40), dp(40));
@@ -549,7 +666,7 @@ public class MainActivity extends Activity {
                 slotTv.setTextColor(MUTED);
                 slotTv.setTextSize(10);
                 slotTv.setTypeface(Typeface.MONOSPACE);
-                slotTv.setBackground(rounded(Color.parseColor("#27272A"), 0, 6));
+                slotTv.setBackground(rounded(Color.parseColor("#232938"), 0, 6));
                 slotTv.setPadding(dp(6), dp(2), dp(6), dp(2));
                 LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -558,7 +675,7 @@ public class MainActivity extends Activity {
                 meta.addView(tRow);
 
                 TextView subTv = new TextView(this);
-                subTv.setText(emailHint.isEmpty() ? "antigravity.google.com" : emailHint);
+                subTv.setText(email.isEmpty() ? "antigravity.google.com" : email);
                 subTv.setTextColor(DIM);
                 subTv.setTextSize(11);
                 subTv.setSingleLine(true);
@@ -568,7 +685,7 @@ public class MainActivity extends Activity {
                 card.addView(meta, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
                 Button editBtn = new Button(this);
-                editBtn.setText("Sua");
+                editBtn.setText(str.optString("editBtn"));
                 editBtn.setTextColor(MUTED);
                 editBtn.setTextSize(11);
                 editBtn.setAllCaps(false);
@@ -579,7 +696,7 @@ public class MainActivity extends Activity {
                 editBtn.setMinHeight(0);
                 editBtn.setMinimumHeight(0);
                 final JSONObject accFinal = acc;
-                editBtn.setOnClickListener(v -> openAccountDialog(accFinal));
+                editBtn.setOnClickListener(v -> openAccountDialog(accFinal, str));
                 card.addView(editBtn);
 
                 card.setOnClickListener(v -> {
@@ -596,25 +713,33 @@ public class MainActivity extends Activity {
         }
 
         Button chooserBtn = new Button(this);
-        chooserBtn.setText("Mo bo chon tai khoan Google (AccountChooser)");
+        chooserBtn.setText(str.optString("chooserBtn"));
         chooserBtn.setTextColor(MUTED);
         chooserBtn.setTextSize(12);
         chooserBtn.setAllCaps(false);
-        chooserBtn.setBackground(rounded(CARD, BORDER, 16));
+        chooserBtn.setBackground(rounded(CARD, BORDER, 14));
         chooserBtn.setPadding(dp(12), dp(12), dp(12), dp(12));
         chooserBtn.setOnClickListener(v -> dispatch("{\"type\":\"openAccountChooser\"}"));
         list.addView(chooserBtn);
+
+        TextView discTv = new TextView(this);
+        discTv.setText(str.optString("companionDisclaimer"));
+        discTv.setTextColor(DIM);
+        discTv.setTextSize(10);
+        discTv.setGravity(Gravity.CENTER);
+        discTv.setPadding(dp(8), dp(12), dp(8), dp(8));
+        list.addView(discTv);
 
         sv.addView(list);
         dynamicBody.addView(sv, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // 6. Floating Multi-Anti Launch Bar
+        // 8. Floating Multi-Anti Launch Bar
         if (isMulti && queue != null && queue.length() > 0) {
             floatingBar.setVisibility(View.VISIBLE);
             LinearLayout fCard = new LinearLayout(this);
             fCard.setOrientation(LinearLayout.VERTICAL);
-            fCard.setBackground(rounded(CARD, BORDER, 18));
+            fCard.setBackground(rounded(CARD, BORDER, 16));
             fCard.setPadding(dp(12), dp(12), dp(12), dp(12));
 
             TextView chainTv = new TextView(this);
@@ -627,12 +752,12 @@ public class MainActivity extends Activity {
             fCard.addView(chainTv);
 
             Button launchBtn = new Button(this);
-            launchBtn.setText(lastOutput.optString("launchButtonLabel", "Chay Multi-Anti"));
+            launchBtn.setText(lastOutput.optString("launchButtonLabel"));
             launchBtn.setTextColor(Color.WHITE);
             launchBtn.setTextSize(13);
             launchBtn.setTypeface(Typeface.DEFAULT_BOLD);
             launchBtn.setAllCaps(false);
-            launchBtn.setBackground(rounded(BLUE, 0, 12));
+            launchBtn.setBackground(rounded(EMERALD, 0, 12));
             launchBtn.setPadding(0, dp(12), 0, dp(12));
             launchBtn.setMinHeight(0);
             launchBtn.setMinimumHeight(0);
@@ -645,49 +770,70 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void openAccountDialog(JSONObject existing) {
+    private void addTargetBtn(LinearLayout parent, String label, boolean active, int activeColor, Runnable onClick) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(11);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(active ? Color.WHITE : MUTED);
+        b.setBackground(rounded(active ? activeColor : Color.TRANSPARENT, 0, 10));
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setPadding(0, dp(7), 0, dp(7));
+        b.setOnClickListener(v -> onClick.run());
+        parent.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    }
+
+    private void openAccountDialog(JSONObject existing, JSONObject str) {
         boolean isNew = existing == null;
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(18), dp(12), dp(18), dp(4));
 
         EditText nameEt = new EditText(this);
-        nameEt.setHint("Ten hien thi");
+        nameEt.setHint(str.optString("fieldName"));
         nameEt.setText(isNew ? "" : existing.optString("name", ""));
         form.addView(nameEt);
 
         EditText emailEt = new EditText(this);
-        emailEt.setHint("Ghi chu / Email goi nho");
-        emailEt.setText(isNew ? "" : existing.optString("emailHint", ""));
+        emailEt.setHint(str.optString("fieldEmail"));
+        emailEt.setText(isNew ? "" : existing.optString("email", ""));
         form.addView(emailEt);
 
         EditText slotEt = new EditText(this);
-        slotEt.setHint("Thu tu Google (authuser = 0, 1, 2...)");
+        slotEt.setHint(str.optString("fieldSlot"));
         slotEt.setInputType(InputType.TYPE_CLASS_NUMBER);
         slotEt.setText(isNew ? "0" : String.valueOf(existing.optInt("authUser", 0)));
         form.addView(slotEt);
 
+        EditText pcUrlEt = new EditText(this);
+        pcUrlEt.setHint(str.optString("fieldPcsyncUrl"));
+        pcUrlEt.setText(isNew ? "" : existing.optString("pcSyncUrl", ""));
+        form.addView(pcUrlEt);
+
         AlertDialog.Builder dlg = new AlertDialog.Builder(this)
-                .setTitle(isNew ? "Them Slot Tai khoan" : "Chinh sua Tai khoan")
+                .setTitle(isNew ? str.optString("dialogAddTitle") : str.optString("dialogEditTitle"))
                 .setView(form)
-                .setPositiveButton("Luu", (d, w) -> {
+                .setPositiveButton(str.optString("saveBtn"), (d, w) -> {
                     try {
                         JSONObject act = new JSONObject();
                         act.put("type", "upsertAccount");
                         act.put("id", isNew ? "" : existing.optString("id", ""));
                         act.put("name", nameEt.getText().toString());
-                        act.put("emailHint", emailEt.getText().toString());
+                        act.put("email", emailEt.getText().toString());
                         int slot = 0;
                         try { slot = Math.max(0, Integer.parseInt(slotEt.getText().toString().trim())); } catch (Exception ignored) {}
                         act.put("authUser", slot);
+                        act.put("pcSyncUrl", pcUrlEt.getText().toString());
                         act.put("timestampMs", System.currentTimeMillis());
                         dispatch(act.toString());
                     } catch (Exception ignored) {}
                 })
-                .setNegativeButton("Dong", null);
+                .setNegativeButton(str.optString("closeBtn"), null);
 
         if (!isNew) {
-            dlg.setNeutralButton("Xoa", (d, w) -> {
+            dlg.setNeutralButton(str.optString("deleteBtn"), (d, w) -> {
                 try {
                     JSONObject act = new JSONObject();
                     act.put("type", "deleteAccount");

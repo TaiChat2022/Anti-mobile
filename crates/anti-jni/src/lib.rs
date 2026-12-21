@@ -69,3 +69,20 @@ pub extern "system" fn Java_app_antimobile_client_RustCore_dispatchAction(
         Err(_) => std::ptr::null_mut(),
     }
 }
+
+#[no_mangle]
+pub extern "system" fn Java_app_antimobile_client_RustCore_parseOfficialManifest(
+    mut env: JNIEnv,
+    _class: JClass,
+    manifest_json: JString,
+) -> jstring {
+    let m_str: String = env
+        .get_string(&manifest_json)
+        .map(|s| s.into())
+        .unwrap_or_default();
+    let out = anti_core::parse_official_manifest(&m_str);
+    match env.new_string(out) {
+        Ok(s) => s.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
