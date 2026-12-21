@@ -58,6 +58,12 @@ struct UiStringsModel: Codable {
     let fieldPcsyncUrl: String
     let companionDisclaimer: String
     let iosLocalNote: String
+    let pickDeviceBtn: String
+    let bulkPasteBtn: String
+    let emptyAccountsTitle: String
+    let emptyAccountsBody: String
+    let bulkDialogTitle: String
+    let bulkDialogHint: String
 }
 
 struct AppStateModel: Codable {
@@ -107,6 +113,14 @@ final class RustBridgeStore: ObservableObject {
             if st.autoOpenLast {
                 startCountdown()
             }
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
+                .preferredColorScheme(.dark)
+            }
         }
     }
 
@@ -144,6 +158,14 @@ final class RustBridgeStore: ObservableObject {
             showIosLocalAlert = true
         } else if let urlStr = decoded.launchUrl, let url = URL(string: urlStr) {
             presentSafari(url: url)
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
+                .preferredColorScheme(.dark)
+            }
         }
     }
 
@@ -162,6 +184,14 @@ final class RustBridgeStore: ObservableObject {
                 }
             } else {
                 t.invalidate()
+            }
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
+                .preferredColorScheme(.dark)
             }
         }
     }
@@ -186,6 +216,14 @@ final class RustBridgeStore: ObservableObject {
             safari.preferredBarTintColor = UIColor(red: 9/255, green: 9/255, blue: 11/255, alpha: 1.0)
             safari.preferredControlTintColor = .white
             top.present(safari, animated: true)
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
+                .preferredColorScheme(.dark)
+            }
         }
     }
 }
@@ -196,6 +234,14 @@ struct AntiMobileApp: App {
         WindowGroup {
             ContentView()
                 .preferredColorScheme(.dark)
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
+                .preferredColorScheme(.dark)
+            }
         }
     }
 }
@@ -204,6 +250,7 @@ struct ContentView: View {
     @StateObject private var store = RustBridgeStore()
     @State private var editingAccount: AntiAccount?
     @State private var isNewAccount = false
+    @State private var showBulkImport = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -226,6 +273,7 @@ struct ContentView: View {
                     }
                     controlsView(out: out)
                     hintRow(out: out)
+                    quickImportBar(out: out)
                     accountListView(out: out)
                 }
 
@@ -248,7 +296,7 @@ struct ContentView: View {
                     account: acc,
                     strings: str,
                     isNew: isNewAccount,
-                    canDelete: (store.output?.state.accounts.count ?? 0) > 1,
+                    canDelete: true,
                     onSave: { name, email, slot, pcUrl in
                         store.dispatch(action: [
                             "type": "upsertAccount",
@@ -266,6 +314,14 @@ struct ContentView: View {
                         editingAccount = nil
                     }
                 )
+                .preferredColorScheme(.dark)
+            }
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
                 .preferredColorScheme(.dark)
             }
         }
@@ -318,9 +374,9 @@ struct ContentView: View {
                 isNewAccount = true
                 editingAccount = AntiAccount(
                     id: "new-\(UUID().uuidString)",
-                    name: "Tài khoản \(out.state.accounts.count + 1)",
-                    email: "slot\(maxSlot + 1)@gmail.com",
-                    authUser: maxSlot + 1,
+                    name: "",
+                    email: "",
+                    authUser: out.state.accounts.isEmpty ? 0 : maxSlot + 1,
                     pcSyncUrl: "",
                     color: "#3B82F6"
                 )
@@ -390,6 +446,14 @@ struct ContentView: View {
                 .background(active ? Color(hex: color) : Color.clear)
                 .foregroundColor(active ? .white : Color(hex: "#A1A1AA"))
                 .cornerRadius(10)
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
+                .preferredColorScheme(.dark)
+            }
         }
     }
 
@@ -562,16 +626,82 @@ struct ContentView: View {
         .padding(.bottom, 4)
     }
 
+    private func quickImportBar(out: DispatchOutput) -> some View {
+        HStack(spacing: 8) {
+            Button(action: { showBulkImport = true }) {
+                Text(out.strings.bulkPasteBtn)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color(hex: "#2563EB"))
+                    .cornerRadius(10)
+            }
+
+            Button(action: {
+                let maxSlot = out.state.accounts.map { $0.authUser }.max() ?? 0
+                isNewAccount = true
+                editingAccount = AntiAccount(
+                    id: "new-\(UUID().uuidString)",
+                    name: "",
+                    email: "",
+                    authUser: out.state.accounts.isEmpty ? 0 : maxSlot + 1,
+                    pcSyncUrl: "",
+                    color: "#3B82F6"
+                )
+            }) {
+                Text("+ Gmail")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(Color(hex: "#38BDF8"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color(hex: "#121216"))
+                    .cornerRadius(10)
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(hex: "#27272A"), lineWidth: 1))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
+    }
+
     private func accountListView(out: DispatchOutput) -> some View {
         ScrollView {
             LazyVStack(spacing: 8) {
+                if out.state.accounts.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(out.strings.emptyAccountsTitle)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.white)
+                        Text(out.strings.bulkDialogHint)
+                            .font(.system(size: 12))
+                            .foregroundColor(Color(hex: "#A1A1AA"))
+                        Button(action: { showBulkImport = true }) {
+                            Text(out.strings.bulkPasteBtn)
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(LinearGradient(colors: [Color(hex: "#3B82F6"), Color(hex: "#8B5CF6"), Color(hex: "#EC4899")], startPoint: .leading, endPoint: .trailing))
+                                .cornerRadius(12)
+                        }
+                    }
+                    .padding(14)
+                    .background(Color(hex: "#121216"))
+                    .cornerRadius(16)
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: "#3B82F6"), lineWidth: 1))
+                }
+
                 ForEach(out.state.accounts) { acc in
                     let orderIdx = out.state.multiOrder.firstIndex(of: acc.id)
                     let selected = out.state.mode == "multi" && orderIdx != nil
+                    let trimmedEmail = acc.email.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let hasRealEmail = trimmedEmail.contains("@")
+                    let avatarSrc = hasRealEmail ? trimmedEmail : acc.name
+                    let avatarChar = avatarSrc.isEmpty ? "\(acc.authUser + 1)" : String(avatarSrc.prefix(1)).uppercased()
 
                     HStack(spacing: 12) {
-                        Text(selected ? "\((orderIdx ?? 0) + 1)" : "\(acc.authUser + 1)")
-                            .font(.system(size: 14, weight: .bold))
+                        Text(selected ? "\((orderIdx ?? 0) + 1)" : avatarChar)
+                            .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.white)
                             .frame(width: 40, height: 40)
                             .background(Color(hex: acc.color))
@@ -583,17 +713,17 @@ struct ContentView: View {
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundColor(.white)
                                     .lineLimit(1)
-                                Text("authuser=\(acc.authUser)")
+                                Text(hasRealEmail ? "Google" : "authuser=\(acc.authUser)")
                                     .font(.system(size: 10, design: .monospaced))
-                                    .foregroundColor(Color(hex: "#A1A1AA"))
+                                    .foregroundColor(Color(hex: hasRealEmail ? "#60A5FA" : "#A1A1AA"))
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(Color(hex: "#27272A"))
+                                    .background(Color(hex: hasRealEmail ? "#172554" : "#27272A"))
                                     .cornerRadius(6)
                             }
-                            Text(acc.email.isEmpty ? "antigravity.google.com" : acc.email)
+                            Text(hasRealEmail ? trimmedEmail : "Slot authuser=\(acc.authUser)")
                                 .font(.system(size: 11))
-                                .foregroundColor(Color(hex: "#71717A"))
+                                .foregroundColor(Color(hex: "#A1A1AA"))
                                 .lineLimit(1)
                         }
 
@@ -639,6 +769,14 @@ struct ContentView: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 120)
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
+                .preferredColorScheme(.dark)
+            }
         }
     }
 
@@ -719,6 +857,48 @@ struct AccountEditorSheet: View {
                     Button(strings.saveBtn) {
                         onSave(name, email, UInt32(slot) ?? 0, pcSyncUrl)
                     }
+                }
+            }
+        .sheet(isPresented: $showBulkImport) {
+            if let str = store.output?.strings {
+                BulkImportSheet(strings: str) { rawText in
+                    store.dispatch(action: ["type": "importEmails", "emails": [rawText]])
+                    showBulkImport = false
+                }
+                .preferredColorScheme(.dark)
+            }
+        }
+    }
+}
+
+struct BulkImportSheet: View {
+    let strings: UiStringsModel
+    let onImport: (String) -> Void
+    @State private var rawText = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(strings.bulkDialogHint)
+                    .font(.system(size: 12))
+                    .foregroundColor(Color(hex: "#A1A1AA"))
+                TextEditor(text: $rawText)
+                    .font(.system(size: 13))
+                    .padding(8)
+                    .background(Color(hex: "#121216"))
+                    .cornerRadius(12)
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: "#27272A"), lineWidth: 1))
+                Spacer()
+            }
+            .padding(16)
+            .navigationTitle(strings.bulkDialogTitle)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(strings.closeBtn) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(strings.saveBtn) { onImport(rawText) }
                 }
             }
         }

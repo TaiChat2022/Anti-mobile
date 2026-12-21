@@ -29,9 +29,8 @@ pub extern "system" fn Java_app_antimobile_client_RustCore_stepMultiQueue(
         .map(|s| s.into())
         .unwrap_or_else(|_| "[]".to_string());
 
-    let (next_idx, auth_user, name) =
+    let (next_idx, auth_user, name, url) =
         anti_core::step_queue_json(&q_str, current_index, target_override);
-    let url = anti_core::build_antigravity_url(auth_user);
 
     let payload = serde_json::json!({
         "nextIndex": next_idx,

@@ -98,44 +98,55 @@ pub struct AppState {
     pub last_account_id: String,
 }
 
+pub fn is_dummy_slot_email(email: &str) -> bool {
+    let lower = email.trim().to_ascii_lowercase();
+    if let Some(rest) = lower.strip_prefix("slot") {
+        if let Some(digits) = rest.strip_suffix("@gmail.com") {
+            return !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit());
+        }
+    }
+    false
+}
+
+pub fn default_name_from_email(email: &str) -> String {
+    let trimmed = email.trim();
+    if let Some((prefix, _)) = trimmed.split_once('@') {
+        if !prefix.trim().is_empty() {
+            return prefix.trim().to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
+pub fn email_to_account_id(email: &str) -> String {
+    let lower = email.trim().to_ascii_lowercase();
+    let slug: String = lower
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    format!("acc-{}", slug.trim_matches('-'))
+}
+
+pub fn url_encode_component(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for b in input.as_bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*b as char);
+            }
+            _ => {
+                out.push('%');
+                out.push_str(&format!("{:02X}", b));
+            }
+        }
+    }
+    out
+}
+
 impl Default for AppState {
     fn default() -> Self {
-        let accounts = vec![
-            AntiAccount {
-                id: "acc-0".to_string(),
-                name: "Tài khoản chính".to_string(),
-                email: "slot0@gmail.com".to_string(),
-                auth_user: 0,
-                pc_sync_url: String::new(),
-                color: ACCOUNT_COLORS[0].to_string(),
-            },
-            AntiAccount {
-                id: "acc-1".to_string(),
-                name: "Tài khoản 2".to_string(),
-                email: "slot1@gmail.com".to_string(),
-                auth_user: 1,
-                pc_sync_url: String::new(),
-                color: ACCOUNT_COLORS[1].to_string(),
-            },
-            AntiAccount {
-                id: "acc-2".to_string(),
-                name: "Tài khoản 3".to_string(),
-                email: "slot2@gmail.com".to_string(),
-                auth_user: 2,
-                pc_sync_url: String::new(),
-                color: ACCOUNT_COLORS[2].to_string(),
-            },
-            AntiAccount {
-                id: "acc-3".to_string(),
-                name: "Tài khoản 4".to_string(),
-                email: "slot3@gmail.com".to_string(),
-                auth_user: 3,
-                pc_sync_url: String::new(),
-                color: ACCOUNT_COLORS[3].to_string(),
-            },
-        ];
         Self {
-            accounts,
+            accounts: Vec::new(),
             language: Language::Vi,
             run_target: RunTarget::PcSync,
             mode: LaunchMode::Single,
@@ -144,7 +155,7 @@ impl Default for AppState {
             current_index: 0,
             saved_prompt: String::new(),
             auto_open_last: false,
-            last_account_id: "acc-0".to_string(),
+            last_account_id: String::new(),
         }
     }
 }
@@ -157,9 +168,22 @@ impl AppState {
         }
         match serde_json::from_str::<AppState>(trimmed) {
             Ok(mut state) => {
-                if state.accounts.is_empty() {
-                    state.accounts = Self::default().accounts;
+                state.accounts.retain(|a| {
+                    let untouched_dummy = is_dummy_slot_email(&a.email)
+                        && a.pc_sync_url.trim().is_empty()
+                        && (a.name == "Tài khoản chính"
+                            || a.name.starts_with("Tài khoản ")
+                            || a.name.starts_with("Account "));
+                    !untouched_dummy
+                });
+                for acc in &mut state.accounts {
+                    if is_dummy_slot_email(&acc.email) {
+                        acc.email.clear();
+                    }
                 }
+                state
+                    .multi_order
+                    .retain(|id| state.accounts.iter().any(|a| &a.id == id));
                 if state
                     .accounts
                     .first()
@@ -211,13 +235,13 @@ impl AppState {
     }
 
     pub fn delete_account(&mut self, id: &str) {
-        if self.accounts.len() <= 1 {
-            return;
-        }
         self.accounts.retain(|a| a.id != id);
         self.multi_order.retain(|x| x != id);
-        if self.current_index >= self.multi_order.len() {
+        if self.multi_order.is_empty() || self.current_index >= self.multi_order.len() {
             self.current_index = 0;
+        }
+        if self.last_account_id == id {
+            self.last_account_id = self.accounts.first().map(|a| a.id.clone()).unwrap_or_default();
         }
     }
 
@@ -228,7 +252,7 @@ impl AppState {
         AntiAccount {
             id: format!("acc-{}", timestamp_ms),
             name: format!("Tài khoản {}", idx + 1),
-            email: format!("slot{}@gmail.com", next_slot),
+            email: String::new(),
             auth_user: next_slot,
             pc_sync_url: String::new(),
             color: ACCOUNT_COLORS[idx % ACCOUNT_COLORS.len()].to_string(),
@@ -276,6 +300,12 @@ pub struct UiStrings {
     pub field_pcsync_url: &'static str,
     pub companion_disclaimer: &'static str,
     pub ios_local_note: &'static str,
+    pub pick_device_btn: &'static str,
+    pub bulk_paste_btn: &'static str,
+    pub empty_accounts_title: &'static str,
+    pub empty_accounts_body: &'static str,
+    pub bulk_dialog_title: &'static str,
+    pub bulk_dialog_hint: &'static str,
 }
 
 pub fn get_ui_strings(lang: Language) -> UiStrings {
@@ -318,6 +348,12 @@ pub fn get_ui_strings(lang: Language) -> UiStrings {
             field_pcsync_url: "Link đồng bộ PC riêng (tuỳ chọn: antigravity.google.com/r/...)",
             companion_disclaimer: "Phần mềm hỗ trợ mã nguồn mở (MIT), miễn phí 100% — sử dụng tài khoản & bộ cài chính chủ Google Antigravity.",
             ios_local_note: "Trên iOS (iPhone/iPad), hệ điều hành không cho chạy binary ngoài. Hãy dùng tab 💻 Đồng bộ PC hoặc ☁️ Cloud để đồng bộ hội thoại và chạy Antigravity mượt mà.",
+            pick_device_btn: "📲 Lấy Gmail trên máy",
+            bulk_paste_btn: "📋 Dán nhiều Gmail",
+            empty_accounts_title: "Chọn tài khoản Google thật trên máy",
+            empty_accounts_body: "Bấm nút bên dưới để chọn trực tiếp các tài khoản Gmail đang có trên điện thoại (ví dụ dangminhtai...@gmail.com). Chọn liên tiếp nhiều tài khoản rồi bấm Hủy khi xong.",
+            bulk_dialog_title: "Nhập / Dán danh sách Gmail",
+            bulk_dialog_hint: "Mỗi dòng 1 địa chỉ Gmail thật của bạn...",
         },
         Language::En => UiStrings {
             lang_badge: "🇺🇸 EN",
@@ -357,6 +393,12 @@ pub fn get_ui_strings(lang: Language) -> UiStrings {
             field_pcsync_url: "Direct PC Sync URL (optional: antigravity.google.com/r/...)",
             companion_disclaimer: "Free & open-source (MIT) companion utility — connects to your official Google Antigravity account & official installer.",
             ios_local_note: "iOS sandboxing blocks third-party local CLI execution. Use 💻 PC Sync or ☁️ Cloud to sync PC conversations and run Antigravity natively.",
+            pick_device_btn: "📲 Pick Device Gmail",
+            bulk_paste_btn: "📋 Paste Gmail List",
+            empty_accounts_title: "Select Your Real Google Accounts",
+            empty_accounts_body: "Tap below to pick the real Gmail accounts signed into your phone. Tap accounts one after another, then tap Cancel when done.",
+            bulk_dialog_title: "Enter / Paste Gmail List",
+            bulk_dialog_hint: "One real Gmail address per line...",
         },
     }
 }
@@ -385,6 +427,7 @@ pub enum UiAction {
         pc_sync_url: String,
         timestamp_ms: u64,
     },
+    ImportEmails { emails: Vec<String> },
     DeleteAccount { id: String },
     TapAccount { id: String },
     AutoLaunchLast,
@@ -416,7 +459,22 @@ pub fn build_antigravity_url(auth_user: u32) -> String {
     format!("{}/?authuser={}", ANTIGRAVITY_CLOUD_URL, auth_user)
 }
 
+pub fn build_antigravity_account_url(email: &str, auth_user: u32) -> String {
+    let trimmed = email.trim();
+    if trimmed.contains('@') && !is_dummy_slot_email(trimmed) {
+        format!("{}/?authuser={}", ANTIGRAVITY_CLOUD_URL, url_encode_component(trimmed))
+    } else {
+        build_antigravity_url(auth_user)
+    }
+}
+
 pub fn build_target_url(acc: &AntiAccount, target: RunTarget) -> String {
+    let trimmed_email = acc.email.trim();
+    let auth_param = if trimmed_email.contains('@') && !is_dummy_slot_email(trimmed_email) {
+        url_encode_component(trimmed_email)
+    } else {
+        acc.auth_user.to_string()
+    };
     if target == RunTarget::PcSync {
         let custom = acc.pc_sync_url.trim();
         if !custom.is_empty() && custom.starts_with("https://") {
@@ -424,10 +482,10 @@ pub fn build_target_url(acc: &AntiAccount, target: RunTarget) -> String {
             if custom.contains("authuser=") {
                 return custom.to_string();
             }
-            return format!("{}{}authuser={}", custom, sep, acc.auth_user);
+            return format!("{}{}authuser={}", custom, sep, auth_param);
         }
     }
-    build_antigravity_url(acc.auth_user)
+    format!("{}/?authuser={}", ANTIGRAVITY_CLOUD_URL, auth_param)
 }
 
 pub fn build_google_add_session_url() -> String {
@@ -440,10 +498,15 @@ pub fn build_google_account_chooser_url() -> String {
         .to_string()
 }
 
-pub fn step_queue_json(queue_json: &str, current_index: i32, target_override: i32) -> (usize, u32, String) {
+pub fn step_queue_json(queue_json: &str, current_index: i32, target_override: i32) -> (usize, u32, String, String) {
     let items: Vec<QueueItem> = serde_json::from_str(queue_json).unwrap_or_default();
     if items.is_empty() {
-        return (0, 0, "Tài khoản chính".to_string());
+        return (
+            0,
+            0,
+            "Antigravity".to_string(),
+            build_antigravity_url(0),
+        );
     }
     let len = items.len() as i32;
     let raw_next = if target_override >= 0 {
@@ -453,7 +516,26 @@ pub fn step_queue_json(queue_json: &str, current_index: i32, target_override: i3
     };
     let next_idx = ((raw_next % len) + len) % len;
     let item = &items[next_idx as usize];
-    (next_idx as usize, item.auth_user, item.name.clone())
+    let temp_acc = AntiAccount {
+        id: item.id.clone(),
+        name: item.name.clone(),
+        email: item.email.clone(),
+        auth_user: item.auth_user,
+        pc_sync_url: item.pc_sync_url.clone(),
+        color: String::new(),
+    };
+    let target = if item.pc_sync_url.trim().is_empty() {
+        RunTarget::Cloud
+    } else {
+        RunTarget::PcSync
+    };
+    let url = build_target_url(&temp_acc, target);
+    let display_name = if !item.email.trim().is_empty() && !is_dummy_slot_email(&item.email) {
+        item.email.trim().to_string()
+    } else {
+        item.name.clone()
+    };
+    (next_idx as usize, item.auth_user, display_name, url)
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -541,12 +623,19 @@ pub fn dispatch_action(state_json: &str, action_json: &str) -> String {
             pc_sync_url,
             timestamp_ms,
         } => {
-            let trimmed_name = name.trim();
-            if !trimmed_name.is_empty() {
+            let mut final_email = email.trim().to_string();
+            let mut final_name = name.trim().to_string();
+            if final_name.is_empty() && !final_email.is_empty() {
+                final_name = default_name_from_email(&final_email);
+            } else if final_email.is_empty() && final_name.contains('@') {
+                final_email = final_name.clone();
+                final_name = default_name_from_email(&final_email);
+            }
+            if !final_name.is_empty() {
                 if id.trim().is_empty() {
                     let mut acc = state.next_slot_account(timestamp_ms);
-                    acc.name = trimmed_name.to_string();
-                    acc.email = email.trim().to_string();
+                    acc.name = final_name;
+                    acc.email = final_email;
                     acc.auth_user = auth_user;
                     acc.pc_sync_url = pc_sync_url.trim().to_string();
                     state.upsert_account(acc);
@@ -561,12 +650,47 @@ pub fn dispatch_action(state_json: &str, action_json: &str) -> String {
                         });
                     state.upsert_account(AntiAccount {
                         id,
-                        name: trimmed_name.to_string(),
-                        email: email.trim().to_string(),
+                        name: final_name,
+                        email: final_email,
                         auth_user,
                         pc_sync_url: pc_sync_url.trim().to_string(),
                         color: existing_color,
                     });
+                }
+            }
+        }
+        UiAction::ImportEmails { emails } => {
+            for raw in emails {
+                for token in raw.split(|c: char| c.is_whitespace() || c == ',' || c == ';') {
+                    let em = token.trim().trim_matches(|c| c == '<' || c == '>' || c == '"' || c == '\'');
+                    if let Some((local, domain)) = em.split_once('@') {
+                        if local.is_empty() || domain.is_empty() || !domain.contains('.') || is_dummy_slot_email(em) {
+                            continue;
+                        }
+                        if state.accounts.iter().any(|a| a.email.eq_ignore_ascii_case(em)) {
+                            continue;
+                        }
+                        let mut id = email_to_account_id(em);
+                        let mut suffix = 2usize;
+                        while state.accounts.iter().any(|a| a.id == id) {
+                            id = format!("{}-{}", email_to_account_id(em), suffix);
+                            suffix += 1;
+                        }
+                        let idx = state.accounts.len();
+                        state.accounts.push(AntiAccount {
+                            id,
+                            name: default_name_from_email(em),
+                            email: em.to_string(),
+                            auth_user: idx as u32,
+                            pc_sync_url: String::new(),
+                            color: ACCOUNT_COLORS[idx % ACCOUNT_COLORS.len()].to_string(),
+                        });
+                    }
+                }
+            }
+            if state.last_account_id.is_empty() {
+                if let Some(first) = state.accounts.first() {
+                    state.last_account_id = first.id.clone();
                 }
             }
         }
@@ -720,22 +844,54 @@ mod tests {
             email: "work@gmail.com".into(),
             auth_user: 2,
             pc_sync_url: "https://antigravity.google.com/r/devbox-123".into(),
-            color: "#10b981".into(),
+            color: "#3b82f6".into(),
         };
         assert_eq!(
             build_target_url(&acc, RunTarget::PcSync),
-            "https://antigravity.google.com/r/devbox-123?authuser=2"
+            "https://antigravity.google.com/r/devbox-123?authuser=work%40gmail.com"
         );
         assert_eq!(
             build_target_url(&acc, RunTarget::Cloud),
-            "https://antigravity.google.com/?authuser=2"
+            "https://antigravity.google.com/?authuser=work%40gmail.com"
+        );
+    }
+
+    #[test]
+    fn import_emails_and_dummy_migration_work() {
+        let legacy = r#"{"accounts":[{"id":"acc-0","name":"Tài khoản chính","email":"slot0@gmail.com","authUser":0,"pcSyncUrl":"","color":"#10b981"}]}"#;
+        let migrated = AppState::from_json_or_default(legacy);
+        assert!(migrated.accounts.is_empty());
+
+        let out: serde_json::Value = serde_json::from_str(&dispatch_action(
+            "",
+            r#"{"type":"importEmails","emails":["dangminhtai15052002@gmail.com","taidang2026test2@gmail.com"]}"#,
+        ))
+        .unwrap();
+        assert_eq!(out["state"]["accounts"][0]["name"], "dangminhtai15052002");
+        assert_eq!(out["state"]["accounts"][0]["email"], "dangminhtai15052002@gmail.com");
+
+        let s1 = out["stateJson"].as_str().unwrap();
+        let out_tap: serde_json::Value = serde_json::from_str(&dispatch_action(
+            s1,
+            &format!(r#"{{"type":"tapAccount","id":"{}"}}"#, out["state"]["accounts"][0]["id"].as_str().unwrap()),
+        ))
+        .unwrap();
+        assert_eq!(
+            out_tap["launchUrl"],
+            "https://antigravity.google.com/?authuser=dangminhtai15052002%40gmail.com"
         );
     }
 
     #[test]
     fn toggle_language_and_local_target() {
-        let out_en: serde_json::Value = serde_json::from_str(&dispatch_action(
+        let imported: serde_json::Value = serde_json::from_str(&dispatch_action(
             "",
+            r#"{"type":"importEmails","emails":["user@gmail.com"]}"#,
+        ))
+        .unwrap();
+        let s0 = imported["stateJson"].as_str().unwrap();
+        let out_en: serde_json::Value = serde_json::from_str(&dispatch_action(
+            s0,
             r#"{"type":"toggleLanguage"}"#,
         ))
         .unwrap();
@@ -751,11 +907,11 @@ mod tests {
         let s2 = out_local["stateJson"].as_str().unwrap();
         let out_tap: serde_json::Value = serde_json::from_str(&dispatch_action(
             s2,
-            r#"{"type":"tapAccount","id":"acc-1"}"#,
+            r#"{"type":"tapAccount","id":"acc-user-gmail-com"}"#,
         ))
         .unwrap();
         assert!(out_tap["launchUrl"].is_null());
-        assert_eq!(out_tap["launchLocalAccount"]["id"], "acc-1");
+        assert_eq!(out_tap["launchLocalAccount"]["id"], "acc-user-gmail-com");
     }
 
     #[test]

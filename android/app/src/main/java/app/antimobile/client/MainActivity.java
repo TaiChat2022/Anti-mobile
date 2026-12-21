@@ -1,10 +1,13 @@
 package app.antimobile.client;
 
+import android.accounts.Account;
+import android.accounts.AccountManager;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -46,6 +49,9 @@ public class MainActivity extends Activity {
     private static final int PINK = Color.parseColor("#DB2777");
     private static final int GREEN_OK = Color.parseColor("#34D399");
 
+    private static final int REQ_PICK_BATCH_GOOGLE = 9001;
+    private static final int REQ_PICK_DIALOG_GOOGLE = 9002;
+
     private LinearLayout rootLayout;
     private LinearLayout dynamicBody;
     private LinearLayout floatingBar;
@@ -54,6 +60,9 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable countdownRunnable;
     private JSONObject lastOutput;
+    private boolean autoPromptedPicker = false;
+    private EditText activeDialogEmailEt = null;
+    private EditText activeDialogNameEt = null;
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
@@ -97,10 +106,123 @@ public class MainActivity extends Activity {
         setContentView(rootLayout);
 
         dispatch("{\"type\":\"init\"}");
+        syncAlreadyVisibleGoogleAccountsIfEmpty();
         if (lastOutput != null) {
             JSONObject st = lastOutput.optJSONObject("state");
-            if (st != null && st.optBoolean("autoOpenLast", false)) {
+            JSONArray accs = st != null ? st.optJSONArray("accounts") : null;
+            if (accs == null || accs.length() == 0) {
+                if (!autoPromptedPicker) {
+                    autoPromptedPicker = true;
+                    handler.postDelayed(() -> launchDeviceGooglePicker(REQ_PICK_BATCH_GOOGLE), 250);
+                }
+            } else if (st != null && st.optBoolean("autoOpenLast", false)) {
                 startAutoCountdown();
+            }
+        }
+    }
+
+    private void syncAlreadyVisibleGoogleAccountsIfEmpty() {
+        if (lastOutput == null) return;
+        JSONObject st = lastOutput.optJSONObject("state");
+        JSONArray accs = st != null ? st.optJSONArray("accounts") : null;
+        if (accs != null && accs.length() > 0) return;
+
+        try {
+            Account[] googleAccounts = AccountManager.get(this).getAccountsByType("com.google");
+            if (googleAccounts != null && googleAccounts.length > 0) {
+                JSONArray emails = new JSONArray();
+                for (Account a : googleAccounts) {
+                    if (a != null && a.name != null && a.name.contains("@")) {
+                        emails.put(a.name.trim());
+                    }
+                }
+                if (emails.length() > 0) {
+                    JSONObject act = new JSONObject();
+                    act.put("type", "importEmails");
+                    act.put("emails", emails);
+                    dispatch(act.toString());
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void launchDeviceGooglePicker(int reqCode) {
+        try {
+            Intent intent = AccountManager.newChooseAccountIntent(
+                    null,
+                    null,
+                    new String[]{"com.google"},
+                    null,
+                    null,
+                    null,
+                    null
+            );
+            startActivityForResult(intent, reqCode);
+        } catch (Exception e) {
+            if (lastOutput != null) {
+                JSONObject str = lastOutput.optJSONObject("strings");
+                if (str != null) {
+                    openBulkPasteDialog(str);
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null) return;
+        String email = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+        if (email == null || email.trim().isEmpty()) return;
+        String cleanEmail = email.trim();
+
+        if (requestCode == REQ_PICK_BATCH_GOOGLE) {
+            boolean alreadyExisted = false;
+            boolean isVi = true;
+            if (lastOutput != null) {
+                JSONObject st = lastOutput.optJSONObject("state");
+                isVi = st == null || "vi".equals(st.optString("language", "vi"));
+                JSONArray accs = st != null ? st.optJSONArray("accounts") : null;
+                if (accs != null) {
+                    for (int i = 0; i < accs.length(); i++) {
+                        JSONObject a = accs.optJSONObject(i);
+                        if (a != null && cleanEmail.equalsIgnoreCase(a.optString("email", ""))) {
+                            alreadyExisted = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            try {
+                JSONObject act = new JSONObject();
+                act.put("type", "importEmails");
+                JSONArray arr = new JSONArray();
+                arr.put(cleanEmail);
+                act.put("emails", arr);
+                dispatch(act.toString());
+            } catch (Exception ignored) {
+            }
+
+            Toast.makeText(
+                    this,
+                    isVi
+                            ? ("Đã thêm " + cleanEmail + " — Chọn tiếp hoặc bấm Hủy khi xong")
+                            : ("Added " + cleanEmail + " — Pick next or tap Cancel when done"),
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            if (!alreadyExisted) {
+                handler.postDelayed(() -> launchDeviceGooglePicker(REQ_PICK_BATCH_GOOGLE), 180);
+            }
+        } else if (requestCode == REQ_PICK_DIALOG_GOOGLE) {
+            if (activeDialogEmailEt != null) {
+                activeDialogEmailEt.setText(cleanEmail);
+            }
+            if (activeDialogNameEt != null && activeDialogNameEt.getText().toString().trim().isEmpty()) {
+                int at = cleanEmail.indexOf('@');
+                activeDialogNameEt.setText(at > 0 ? cleanEmail.substring(0, at) : cleanEmail);
             }
         }
     }
@@ -598,11 +720,89 @@ public class MainActivity extends Activity {
         }
         dynamicBody.addView(hintRow);
 
+        // 6.5 Quick Import Toolbar (Pick from Device / Paste Gmail list)
+        LinearLayout importRow = new LinearLayout(this);
+        importRow.setOrientation(LinearLayout.HORIZONTAL);
+        importRow.setPadding(dp(16), dp(2), dp(16), dp(6));
+
+        Button pickDeviceBtn = new Button(this);
+        pickDeviceBtn.setText(str.optString("pickDeviceBtn", "📲 Lấy Gmail trên máy"));
+        pickDeviceBtn.setTextColor(Color.WHITE);
+        pickDeviceBtn.setTextSize(11);
+        pickDeviceBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        pickDeviceBtn.setAllCaps(false);
+        pickDeviceBtn.setBackground(rounded(BLUE, 0, 10));
+        pickDeviceBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        pickDeviceBtn.setMinHeight(0);
+        pickDeviceBtn.setMinimumHeight(0);
+        pickDeviceBtn.setOnClickListener(v -> launchDeviceGooglePicker(REQ_PICK_BATCH_GOOGLE));
+        LinearLayout.LayoutParams pdLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        pdLp.rightMargin = dp(8);
+        importRow.addView(pickDeviceBtn, pdLp);
+
+        Button bulkBtn = new Button(this);
+        bulkBtn.setText(str.optString("bulkPasteBtn", "📋 Dán nhiều Gmail"));
+        bulkBtn.setTextColor(SKY);
+        bulkBtn.setTextSize(11);
+        bulkBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        bulkBtn.setAllCaps(false);
+        bulkBtn.setBackground(rounded(CARD, BORDER, 10));
+        bulkBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        bulkBtn.setMinHeight(0);
+        bulkBtn.setMinimumHeight(0);
+        bulkBtn.setOnClickListener(v -> openBulkPasteDialog(str));
+        importRow.addView(bulkBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        dynamicBody.addView(importRow);
+
         // 7. Scrollable Account List
         ScrollView sv = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(dp(16), dp(2), dp(16), dp(20));
+
+        if (accounts == null || accounts.length() == 0) {
+            LinearLayout emptyCard = new LinearLayout(this);
+            emptyCard.setOrientation(LinearLayout.VERTICAL);
+            emptyCard.setBackground(rounded(CARD, BORDER_SELECTED, 16));
+            emptyCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+            LinearLayout.LayoutParams ecLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            ecLp.bottomMargin = dp(10);
+
+            TextView ecTitle = new TextView(this);
+            ecTitle.setText(str.optString("emptyAccountsTitle"));
+            ecTitle.setTextColor(TEXT);
+            ecTitle.setTextSize(14);
+            ecTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            emptyCard.addView(ecTitle);
+
+            TextView ecBody = new TextView(this);
+            ecBody.setText(str.optString("emptyAccountsBody"));
+            ecBody.setTextColor(MUTED);
+            ecBody.setTextSize(12);
+            ecBody.setPadding(0, dp(6), 0, dp(12));
+            emptyCard.addView(ecBody);
+
+            Button ecBtn = new Button(this);
+            ecBtn.setText(str.optString("pickDeviceBtn"));
+            ecBtn.setTextColor(Color.WHITE);
+            ecBtn.setTextSize(13);
+            ecBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            ecBtn.setAllCaps(false);
+            GradientDrawable ecGrad = new GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Color.parseColor("#3B82F6"), Color.parseColor("#8B5CF6"), Color.parseColor("#EC4899")}
+            );
+            ecGrad.setCornerRadius(dp(12));
+            ecBtn.setBackground(ecGrad);
+            ecBtn.setPadding(0, dp(11), 0, dp(11));
+            ecBtn.setMinHeight(0);
+            ecBtn.setMinimumHeight(0);
+            ecBtn.setOnClickListener(v -> launchDeviceGooglePicker(REQ_PICK_BATCH_GOOGLE));
+            emptyCard.addView(ecBtn);
+
+            list.addView(emptyCard, ecLp);
+        }
 
         if (accounts != null) {
             for (int i = 0; i < accounts.length(); i++) {
@@ -610,9 +810,10 @@ public class MainActivity extends Activity {
                 if (acc == null) continue;
                 String id = acc.optString("id");
                 String name = acc.optString("name");
-                String email = acc.optString("email");
+                String email = acc.optString("email", "").trim();
                 int authUser = acc.optInt("authUser", 0);
                 String colorHex = acc.optString("color", "#3B82F6");
+                boolean hasRealEmail = email.contains("@");
 
                 int orderPos = -1;
                 if (isMulti && multiOrder != null) {
@@ -634,10 +835,15 @@ public class MainActivity extends Activity {
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 cardLp.bottomMargin = dp(8);
 
+                String avatarSource = hasRealEmail ? email : name;
+                String avatarChar = avatarSource.isEmpty()
+                        ? String.valueOf(authUser + 1)
+                        : avatarSource.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+
                 TextView avatar = new TextView(this);
-                avatar.setText(selected ? String.valueOf(orderPos + 1) : String.valueOf(authUser + 1));
+                avatar.setText(selected ? String.valueOf(orderPos + 1) : avatarChar);
                 avatar.setTextColor(Color.WHITE);
-                avatar.setTextSize(14);
+                avatar.setTextSize(15);
                 avatar.setTypeface(Typeface.DEFAULT_BOLD);
                 avatar.setGravity(Gravity.CENTER);
                 int avColor = BLUE;
@@ -661,14 +867,14 @@ public class MainActivity extends Activity {
                 nameTv.setTypeface(Typeface.DEFAULT_BOLD);
                 nameTv.setSingleLine(true);
                 nameTv.setEllipsize(TextUtils.TruncateAt.END);
-                tRow.addView(nameTv);
+                tRow.addView(nameTv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
                 TextView slotTv = new TextView(this);
-                slotTv.setText("authuser=" + authUser);
-                slotTv.setTextColor(MUTED);
+                slotTv.setText(hasRealEmail ? "Google" : ("authuser=" + authUser));
+                slotTv.setTextColor(hasRealEmail ? Color.parseColor("#60A5FA") : MUTED);
                 slotTv.setTextSize(10);
                 slotTv.setTypeface(Typeface.MONOSPACE);
-                slotTv.setBackground(rounded(Color.parseColor("#27272A"), 0, 6));
+                slotTv.setBackground(rounded(hasRealEmail ? CARD_SELECTED : Color.parseColor("#27272A"), 0, 6));
                 slotTv.setPadding(dp(6), dp(2), dp(6), dp(2));
                 LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -677,8 +883,8 @@ public class MainActivity extends Activity {
                 meta.addView(tRow);
 
                 TextView subTv = new TextView(this);
-                subTv.setText(email.isEmpty() ? "antigravity.google.com" : email);
-                subTv.setTextColor(DIM);
+                subTv.setText(hasRealEmail ? email : ("Slot authuser=" + authUser));
+                subTv.setTextColor(MUTED);
                 subTv.setTextSize(11);
                 subTv.setSingleLine(true);
                 subTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -792,6 +998,38 @@ public class MainActivity extends Activity {
         parent.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
     }
 
+    private void openBulkPasteDialog(JSONObject str) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(12), dp(18), dp(4));
+
+        EditText bulkEt = new EditText(this);
+        bulkEt.setHint(str.optString("bulkDialogHint", "dangminhtai...@gmail.com\n..."));
+        bulkEt.setMinLines(4);
+        bulkEt.setGravity(Gravity.TOP | Gravity.START);
+        box.addView(bulkEt);
+
+        new AlertDialog.Builder(this)
+                .setTitle(str.optString("bulkDialogTitle", "Paste Gmail List"))
+                .setView(box)
+                .setPositiveButton(str.optString("saveBtn", "Save"), (d, w) -> {
+                    String raw = bulkEt.getText().toString().trim();
+                    if (!raw.isEmpty()) {
+                        try {
+                            JSONObject act = new JSONObject();
+                            act.put("type", "importEmails");
+                            JSONArray arr = new JSONArray();
+                            arr.put(raw);
+                            act.put("emails", arr);
+                            dispatch(act.toString());
+                        } catch (Exception ignored) {
+                        }
+                    }
+                })
+                .setNegativeButton(str.optString("closeBtn", "Close"), null)
+                .show();
+    }
+
     private void openAccountDialog(JSONObject existing, JSONObject str) {
         boolean isNew = existing == null;
         LinearLayout form = new LinearLayout(this);
@@ -801,11 +1039,27 @@ public class MainActivity extends Activity {
         EditText nameEt = new EditText(this);
         nameEt.setHint(str.optString("fieldName"));
         nameEt.setText(isNew ? "" : existing.optString("name", ""));
-        form.addView(nameEt);
 
         EditText emailEt = new EditText(this);
         emailEt.setHint(str.optString("fieldEmail"));
         emailEt.setText(isNew ? "" : existing.optString("email", ""));
+
+        activeDialogNameEt = nameEt;
+        activeDialogEmailEt = emailEt;
+
+        Button pickBtn = new Button(this);
+        pickBtn.setText(str.optString("pickDeviceBtn", "📲 Lấy Gmail trên máy"));
+        pickBtn.setAllCaps(false);
+        pickBtn.setTextColor(Color.WHITE);
+        pickBtn.setBackground(rounded(BLUE, 0, 10));
+        pickBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        pickBtn.setOnClickListener(v -> launchDeviceGooglePicker(REQ_PICK_DIALOG_GOOGLE));
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pbLp.bottomMargin = dp(8);
+        form.addView(pickBtn, pbLp);
+
+        form.addView(nameEt);
         form.addView(emailEt);
 
         EditText slotEt = new EditText(this);

@@ -21,6 +21,14 @@ public class MultiAntiSwitchActivity extends Activity {
         String queueJson = prefs.getString(AntiCustomTabsLauncher.KEY_QUEUE, "[]");
         int currentIndex = prefs.getInt(AntiCustomTabsLauncher.KEY_INDEX, 0);
         String savedPrompt = prefs.getString(AntiCustomTabsLauncher.KEY_PROMPT, "");
+        boolean isVi = true;
+        try {
+            String rawState = prefs.getString(AntiCustomTabsLauncher.KEY_STATE, "");
+            if (!rawState.isEmpty()) {
+                isVi = !"en".equals(new JSONObject(rawState).optString("language", "vi"));
+            }
+        } catch (Exception ignored) {
+        }
 
         try {
             Intent intent = getIntent();
@@ -45,8 +53,13 @@ public class MultiAntiSwitchActivity extends Activity {
                     if (nextIdx < 0 || nextIdx >= arr.length()) nextIdx = 0;
                     JSONObject item = arr.optJSONObject(nextIdx);
                     int authUser = item != null ? item.optInt("authUser", 0) : 0;
-                    name = item != null ? item.optString("name", "Account") : "Account";
-                    targetUrl = "https://antigravity.google.com/?authuser=" + authUser;
+                    String email = item != null ? item.optString("email", "").trim() : "";
+                    name = item != null ? (!email.isEmpty() ? email : item.optString("name", "Account")) : "Account";
+                    if (email.contains("@")) {
+                        targetUrl = "https://antigravity.google.com/?authuser=" + java.net.URLEncoder.encode(email, "UTF-8");
+                    } else {
+                        targetUrl = "https://antigravity.google.com/?authuser=" + authUser;
+                    }
                 }
             }
 
@@ -62,7 +75,7 @@ public class MultiAntiSwitchActivity extends Activity {
             JSONArray arr = new JSONArray(queueJson);
             Toast.makeText(
                     this,
-                    "Dang mo " + (nextIdx + 1) + "/" + Math.max(1, arr.length()) + ": " + name,
+                    (isVi ? "Đang mở " : "Opening ") + (nextIdx + 1) + "/" + Math.max(1, arr.length()) + ": " + name,
                     Toast.LENGTH_SHORT
             ).show();
             AntiCustomTabsLauncher.launch(this, targetUrl);
