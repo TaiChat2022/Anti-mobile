@@ -21,4 +21,6 @@ public final class RustCore {
     public static native String buildAntigravityUrl(int authUser);
 
     public static native String stepMultiQueue(String queueJson, int currentIndex, int targetOverride);
+
+    public static native String dispatchAction(String stateJson, String actionJson);
 }

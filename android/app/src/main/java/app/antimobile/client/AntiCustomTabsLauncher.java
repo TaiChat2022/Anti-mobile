@@ -1,6 +1,7 @@
 package app.antimobile.client;
 
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -11,8 +12,12 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.net.Uri;
 
+import androidx.annotation.NonNull;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsClient;
 import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.browser.customtabs.CustomTabsServiceConnection;
+import androidx.browser.customtabs.CustomTabsSession;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -23,6 +28,36 @@ public class AntiCustomTabsLauncher {
     public static final String KEY_QUEUE = "queue_json";
     public static final String KEY_INDEX = "current_index";
     public static final String KEY_PROMPT = "saved_prompt";
+
+    private static CustomTabsSession sSession;
+    private static boolean sWarmingUp = false;
+
+    public static void warmup(Context ctx) {
+        if (sWarmingUp || sSession != null) return;
+        String pkg = CustomTabsClient.getPackageName(ctx, null);
+        if (pkg == null) return;
+        sWarmingUp = true;
+        try {
+            CustomTabsClient.bindCustomTabsService(ctx.getApplicationContext(), pkg, new CustomTabsServiceConnection() {
+                @Override
+                public void onCustomTabsServiceConnected(@NonNull ComponentName name, @NonNull CustomTabsClient client) {
+                    client.warmup(0L);
+                    sSession = client.newSession(null);
+                    if (sSession != null) {
+                        sSession.mayLaunchUrl(Uri.parse("https://antigravity.google.com/"), null, null);
+                    }
+                }
+
+                @Override
+                public void onServiceDisconnected(ComponentName name) {
+                    sSession = null;
+                    sWarmingUp = false;
+                }
+            });
+        } catch (Exception ignored) {
+            sWarmingUp = false;
+        }
+    }
 
     private static Bitmap createBoltBitmap(Context ctx) {
         float density = ctx.getResources().getDisplayMetrics().density;
@@ -56,7 +91,9 @@ public class AntiCustomTabsLauncher {
                 .setNavigationBarColor(Color.parseColor("#09090B"))
                 .build();
 
-        CustomTabsIntent.Builder builder = new CustomTabsIntent.Builder()
+        CustomTabsIntent.Builder builder = (sSession != null
+                ? new CustomTabsIntent.Builder(sSession)
+                : new CustomTabsIntent.Builder())
                 .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
                 .setDefaultColorSchemeParams(darkParams)
                 .setUrlBarHidingEnabled(true)

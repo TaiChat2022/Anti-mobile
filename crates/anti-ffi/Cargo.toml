@@ -1,0 +1,11 @@
+[package]
+name = "anti-ffi"
+version = "2.2.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+anti-core = { path = "../anti-core" }

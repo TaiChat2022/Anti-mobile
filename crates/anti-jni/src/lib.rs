@@ -46,3 +46,26 @@ pub extern "system" fn Java_app_antimobile_client_RustCore_stepMultiQueue(
         Err(_) => std::ptr::null_mut(),
     }
 }
+
+#[no_mangle]
+pub extern "system" fn Java_app_antimobile_client_RustCore_dispatchAction(
+    mut env: JNIEnv,
+    _class: JClass,
+    state_json: JString,
+    action_json: JString,
+) -> jstring {
+    let s_str: String = env
+        .get_string(&state_json)
+        .map(|s| s.into())
+        .unwrap_or_default();
+    let a_str: String = env
+        .get_string(&action_json)
+        .map(|s| s.into())
+        .unwrap_or_else(|_| r#"{"type":"init"}"#.to_string());
+
+    let out = anti_core::dispatch_action(&s_str, &a_str);
+    match env.new_string(out) {
+        Ok(s) => s.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}

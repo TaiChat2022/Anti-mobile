@@ -1,9 +1,10 @@
 <div align="center">
-  <img src="crates/anti-wasm/public/icon.svg" width="96" height="96" alt="Anti-Mobile" />
-  <h1>Anti-Mobile — 100% Pure Rust cho Android &amp; iOS</h1>
+  <img src="assets/icon.svg" width="96" height="96" alt="Anti-Mobile" />
+  <h1>Anti-Mobile — 100% Native Rust cho Android &amp; iOS</h1>
   <p>
-    Ứng dụng di động viết bằng <strong>100% Rust (WebAssembly + Native Android ARM64 JNI + Native Swift iOS)</strong> — <strong>0% Node.js, không cần máy tính, không cần Bridge Server</strong>.<br/>
-    Chỉ chọn <strong>1 tài khoản</strong> hoặc <strong>Multi-Anti (chọn nhiều tài khoản chạy liên tiếp)</strong>, phần còn lại chạy <strong>100% Google Antigravity Cloud</strong> (<code>antigravity.google.com</code>).
+    <strong>0% WebView • 0% JavaScript • 0% TypeScript • 0% Node.js • Không cần PC</strong><br/>
+    Toàn bộ lõi xử lý viết bằng <strong>Rust thuần (ARM64 JNI &amp; Static FFI)</strong> kết hợp giao diện <strong>Native Android &amp; SwiftUI 120Hz</strong> khởi động tức thì (&lt; 15ms).<br/>
+    Chỉ chọn <strong>1 tài khoản</strong> hoặc <strong>Multi-Anti (nhiều tài khoản liên tiếp)</strong>, phần còn lại chạy <strong>100% Google Antigravity Cloud</strong> (<code>antigravity.google.com</code>).
   </p>
 
   <p>
@@ -34,24 +35,12 @@
 
 ---
 
-## Kiến trúc 100% Pure Rust (Siêu nhẹ & Mượt 120fps)
+## Kiến trúc 100% Native Rust (Mở tức thì & Siêu mượt)
 
-- **`crates/anti-core`**: Toàn bộ logic chọn tài khoản, quản lý chuỗi **Multi-Anti**, sinh URL Antigravity Cloud viết bằng Rust thuần.
-- **`crates/anti-wasm`**: Giao diện di động biên dịch thẳng sang **WebAssembly (`.wasm`)** qua `Trunk` — không dùng React/JS framework, không Virtual DOM, phản hồi tức thì.
-- **`crates/anti-jni`**: Thư viện native ARM64 (`libanti_jni.so`) biên dịch cho Android (`arm64-v8a` & `x86_64`), xử lý chuyển đổi Multi-Anti ngay trên thanh công cụ Custom Tabs.
-- **`android/` & `ios/`**: Dự án Native Android & Swift iOS tối giản tích hợp thẳng Rust WASM + Custom Tabs / `SFSafariViewController`.
-
----
-
-## Tính năng chính / Key Features
-
-- **100% Độc lập trên Điện thoại (Không cần PC)**: Chạy trực tiếp trên nền tảng đám mây chính thức **`https://antigravity.google.com`** của Google (đầy đủ Terminal, GitHub, Google Drive, upload file, `/plan`, `/swarm`, Gemini 4).
-- **Chọn 1 tài khoản hoặc Multi-Anti (Liên tiếp)**:
-  - **1 Tài khoản**: Chạm vào bất kỳ tài khoản nào → mở ngay **100% Antigravity** (`?authuser=N`). Hỗ trợ tự mở thẳng vào tài khoản gần nhất khi bật app.
-  - **Multi-Anti (Liên tiếp)**: Chạm chọn nhiều tài khoản theo thứ tự (`1 -> 2 -> 3...`).
-    - Trên **Android (`.apk`)**: Thanh công cụ ngay trên cửa sổ Antigravity có sẵn nút **⚡ Chuyển sang Acc Anti tiếp theo** chạy qua Rust JNI.
-    - **Tự động giữ Prompt nháp**: Nhập sẵn prompt để mỗi lần đổi sang tài khoản kế tiếp, app tự copy sẵn vào Clipboard cho bạn dán chạy tiếp ngay khi acc trước hết quota.
-- **Miễn phí 100% cho mọi người (Android & iOS)**.
+- **`crates/anti-core`**: Toàn bộ state machine, bộ quản lý chuỗi **Multi-Anti**, sinh URL Antigravity Cloud viết bằng Rust thuần.
+- **`crates/anti-jni`**: Thư viện native Android **`libanti_jni.so`** (`arm64-v8a` & `x86_64`) gọi trực tiếp từ Native Android UI & Custom Tabs.
+- **`crates/anti-ffi`**: Thư viện tĩnh iOS ARM64 **`libanti_ffi.a`** liên kết trực tiếp vào app **SwiftUI 120Hz**.
+- **Pre-warmed Custom Tabs (Android)**: Tự động làm nóng kết nối tới `antigravity.google.com` ngay khi mở app, giúp vào Antigravity nhanh gấp đôi và hỗ trợ nút **⚡ Acc tiếp** ngay trên thanh công cụ.
 
 ---
 

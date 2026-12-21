@@ -1,4 +1,4 @@
-name: Build & Release Anti-Mobile (Pure Rust Android APK & iOS IPA)
+name: Build & Release Anti-Mobile (Pure Native Rust Android APK & iOS IPA)
 
 on:
   push:
@@ -7,29 +7,29 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v2.1.0)'
+        description: 'Release tag (e.g. v2.2.0)'
         required: false
-        default: 'v2.1.0'
+        default: 'v2.2.0'
 
 permissions:
   contents: write
 
 jobs:
   build-android:
-    name: Build Android (.apk) — Pure Rust
+    name: Build Android (.apk) — Native Rust JNI
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown, aarch64-linux-android, x86_64-linux-android
+          targets: aarch64-linux-android, x86_64-linux-android
 
       - uses: Swatinem/rust-cache@v2
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: trunk,cargo-ndk
+          tool: cargo-ndk
 
       - uses: actions/setup-java@v4
         with:
@@ -42,11 +42,6 @@ jobs:
 
       - name: Run Rust unit tests
         run: cargo test -p anti-core
-
-      - name: Build Rust WebAssembly UI
-        run: |
-          cd crates/anti-wasm
-          trunk build --release --public-url ./ --dist ../../android/app/src/main/assets/www
 
       - name: Build Rust Native JNI (.so)
         run: |
@@ -67,26 +62,19 @@ jobs:
           path: dist/Anti-Mobile-Android.apk
 
   build-ios:
-    name: Build iOS (.ipa unsigned) — Pure Rust
+    name: Build iOS (.ipa unsigned) — Native SwiftUI + Rust FFI
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown, aarch64-apple-ios
+          targets: aarch64-apple-ios
 
       - uses: Swatinem/rust-cache@v2
 
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: trunk
-
-      - name: Verify Rust core for iOS ARM64 & build WASM UI
-        run: |
-          cargo check --release --target aarch64-apple-ios -p anti-core
-          cd crates/anti-wasm
-          trunk build --release --public-url ./ --dist ../../ios/AntiMobile/www
+      - name: Build Rust static library (libanti_ffi.a) for iOS ARM64
+        run: cargo build --release --target aarch64-apple-ios -p anti-ffi
 
       - name: Generate Xcode project & build unsigned IPA
         run: |
@@ -96,10 +84,6 @@ jobs:
           xcodebuild -project AntiMobile.xcodeproj -scheme AntiMobile -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" AD_HOC_CODE_SIGNING_ALLOWED=YES build
           mkdir -p ../dist Payload
           cp -R build/Build/Products/Release-iphoneos/AntiMobile.app Payload/AntiMobile.app
-          if [ ! -f Payload/AntiMobile.app/www/index.html ]; then
-            cp -R AntiMobile/www Payload/AntiMobile.app/www
-          fi
-          test -f Payload/AntiMobile.app/www/index.html
           zip -r ../dist/Anti-Mobile-iOS-Unsigned.ipa Payload
           rm -rf Payload
 
@@ -124,14 +108,14 @@ jobs:
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
             echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           else
-            echo "name=${{ github.event.inputs.tag || 'v2.1.0' }}" >> "$GITHUB_OUTPUT"
+            echo "name=${{ github.event.inputs.tag || 'v2.2.0' }}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
-          name: Anti-Mobile ${{ steps.tag.outputs.name }} (Pure Rust)
+          name: Anti-Mobile ${{ steps.tag.outputs.name }} (100% Native Rust)
           draft: false
           prerelease: false
           generate_release_notes: true

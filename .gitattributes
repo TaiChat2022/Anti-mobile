@@ -1,0 +1,2 @@
+*.rs linguist-detectable=true
+assets/*.svg linguist-documentation=true
