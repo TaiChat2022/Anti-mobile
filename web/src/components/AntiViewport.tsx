@@ -25,6 +25,7 @@ import {
 import { AppConfig, EngineType, LaunchMode, ModelOption, Profile, SequenceStrategy } from '../types';
 import { apiFetch, apiUrl, openDirectAntigravity } from '../lib/api';
 import { FileBrowser } from './FileBrowser';
+import { MessageContent } from './MessageContent';
 
 interface AntiViewportProps {
   profiles: Profile[];
@@ -558,15 +559,15 @@ export const AntiViewport: React.FC<AntiViewportProps> = ({
 
                     {(m.text || m.role === 'user') && (
                       <div
-                        className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words ${
+                        className={`max-w-[94%] rounded-2xl ${
                           m.role === 'user'
-                            ? 'bg-sky-600 text-white'
+                            ? 'bg-sky-600 text-white px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words'
                             : m.isError
-                            ? 'bg-red-500/15 border border-red-500/30 text-red-300 text-xs'
-                            : 'text-zinc-200 leading-relaxed px-1 py-1'
+                            ? 'bg-red-500/15 border border-red-500/30 text-red-300 px-3 py-2 text-xs whitespace-pre-wrap'
+                            : 'px-1 py-1 w-full'
                         }`}
                       >
-                        {m.text}
+                        {m.role === 'assistant' ? <MessageContent text={m.text} /> : m.text}
                       </div>
                     )}
                   </div>

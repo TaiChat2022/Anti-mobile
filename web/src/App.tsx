@@ -6,10 +6,12 @@ import { AntiViewport } from './components/AntiViewport';
 import { QrConnectModal } from './components/QrConnectModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ServerConnect } from './components/ServerConnect';
+import { StandaloneChat } from './components/StandaloneChat';
 import { apiFetch, getServerUrl, isNativeApp } from './lib/api';
 
 export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [standaloneMode, setStandaloneMode] = useState(false);
   const [needsServer, setNeedsServer] = useState<boolean>(() => isNativeApp() && !getServerUrl());
   const [connectError, setConnectError] = useState('');
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -68,10 +70,15 @@ export function App() {
     });
   }, [needsServer, fetchHealth, fetchProfiles]);
 
+  if (standaloneMode) {
+    return <StandaloneChat onBackToLauncher={() => setStandaloneMode(false)} />;
+  }
+
   if (needsServer) {
     return (
       <ServerConnect
         initialError={connectError}
+        onOpenStandalone={() => setStandaloneMode(true)}
         onConnected={() => {
           setNeedsServer(false);
           fetchHealth().then((h) => {

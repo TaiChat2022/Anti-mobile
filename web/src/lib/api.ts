@@ -2,6 +2,24 @@ import { Browser } from '@capacitor/browser';
 
 const SERVER_URL_KEY = 'anti_mobile_server_url';
 const PIN_STORAGE_KEY = 'anti_mobile_pin';
+const RECENT_SERVERS_KEY = 'anti_mobile_recent_servers';
+
+export function getRecentServers(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_SERVERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addRecentServer(url: string): void {
+  const normalized = normalizeServerUrl(url);
+  if (!normalized) return;
+  const next = [normalized, ...getRecentServers().filter((u) => u !== normalized)].slice(0, 5);
+  localStorage.setItem(RECENT_SERVERS_KEY, JSON.stringify(next));
+}
 
 export function isNativeApp(): boolean {
   const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
