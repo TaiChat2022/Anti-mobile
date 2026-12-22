@@ -196,6 +196,9 @@ impl AppState {
                         acc.color = ACCOUNT_COLORS[i % ACCOUNT_COLORS.len()].to_string();
                     }
                 }
+                if state.run_target == RunTarget::Cli {
+                    state.run_target = RunTarget::Local;
+                }
                 state
             }
             Err(_) => Self::default(),
@@ -324,11 +327,11 @@ pub fn get_ui_strings(lang: Language) -> UiStrings {
             add_google_btn: "+ Google",
             mode_single: "1 Tài khoản",
             mode_multi: "Multi-Anti (Liên tiếp)",
-            target_local: "📱 Local",
+            target_local: "📱 Local + CLI",
             target_pcsync: "💻 Đồng bộ PC",
-            target_cloud: "☁️ Cloud",
-            local_card_title: "Antigravity Local chính chủ (Android ARM64)",
-            local_not_installed: "Chưa cài bộ chạy Local. Bấm để tải trực tiếp từ Google.",
+            target_cloud: "☁️ Cloud 2.0",
+            local_card_title: "Antigravity Local Engine + CLI chạy nền",
+            local_not_installed: "Tải bộ chạy chính chủ từ Google để chạy local trên máy (kèm Terminal & Termux).",
             local_installed_prefix: "Đã cài bản chính chủ",
             local_install_btn: "Tải & Cài chính chủ",
             local_update_btn: "Cập nhật chính chủ",
@@ -375,11 +378,11 @@ pub fn get_ui_strings(lang: Language) -> UiStrings {
             add_google_btn: "+ Google",
             mode_single: "Single Account",
             mode_multi: "Multi-Anti (Sequential)",
-            target_local: "📱 Local",
+            target_local: "📱 Local + CLI",
             target_pcsync: "💻 PC Sync",
-            target_cloud: "☁️ Cloud",
-            local_card_title: "Official Local Antigravity Engine (Android ARM64)",
-            local_not_installed: "Local engine not installed yet. Tap to install directly from Google.",
+            target_cloud: "☁️ Cloud 2.0",
+            local_card_title: "Official Local Engine + Background CLI",
+            local_not_installed: "Download official Google engine to run locally with built-in background CLI & Termux.",
             local_installed_prefix: "Installed official build",
             local_install_btn: "Install Official Build",
             local_update_btn: "Update Official Build",
@@ -944,13 +947,12 @@ mod tests {
         ))
         .unwrap();
         let s3 = out_cli["stateJson"].as_str().unwrap();
-        let out_cli_tap: serde_json::Value = serde_json::from_str(&dispatch_action(
+        let out_cli_migrated: serde_json::Value = serde_json::from_str(&dispatch_action(
             s3,
-            r#"{"type":"tapAccount","id":"acc-user-gmail-com"}"#,
+            r#"{"type":"init"}"#,
         ))
         .unwrap();
-        assert!(out_cli_tap["launchUrl"].is_null());
-        assert_eq!(out_cli_tap["launchCliAccount"]["id"], "acc-user-gmail-com");
+        assert_eq!(out_cli_migrated["state"]["runTarget"], "local");
     }
 
     #[test]

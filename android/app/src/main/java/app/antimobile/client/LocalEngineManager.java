@@ -83,7 +83,26 @@ public final class LocalEngineManager {
         return prefs.getString(KEY_INSTALLED_VER, "");
     }
 
+    public static boolean isArm64Device() {
+        for (String abi : android.os.Build.SUPPORTED_ABIS) {
+            if ("arm64-v8a".equalsIgnoreCase(abi)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void checkAndUpdate(Activity act, boolean isVi, Runnable onDone) {
+        if (!isArm64Device()) {
+            new AlertDialog.Builder(act)
+                    .setTitle(isVi ? "Chỉ hỗ trợ máy thật ARM64" : "ARM64 Device Required")
+                    .setMessage(isVi
+                            ? "Bộ cài Local chính chủ của Google (cli_android_arm64) chỉ chạy trên điện thoại Android ARM64 (arm64-v8a).\n\nTrên máy ảo x86_64 này, bạn hãy dùng tab 💻 Đồng bộ PC hoặc ☁️ Cloud 2.0 để chạy full giao diện Antigravity 2.0."
+                            : "Google's official Android CLI (cli_android_arm64) targets ARM64 phones (arm64-v8a).\n\nOn this x86_64 emulator, use 💻 PC Sync or ☁️ Cloud 2.0 for the full Antigravity 2.0 experience.")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
         AlertDialog progressDlg = new AlertDialog.Builder(act)
                 .setTitle(isVi ? "Đang tải Antigravity chính chủ" : "Downloading Official Antigravity")
                 .setMessage(isVi ? "Đang kiểm tra phiên bản từ Google..." : "Checking official Google manifest...")

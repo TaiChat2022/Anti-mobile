@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_PICK_BATCH_GOOGLE = 9001;
     private static final int REQ_PICK_DIALOG_GOOGLE = 9002;
+    private static final String KEY_AUTO_PICKER_SHOWN = "auto_picker_shown_v1";
 
     private LinearLayout rootLayout;
     private LinearLayout dynamicBody;
@@ -110,9 +111,11 @@ public class MainActivity extends Activity {
         if (lastOutput != null) {
             JSONObject st = lastOutput.optJSONObject("state");
             JSONArray accs = st != null ? st.optJSONArray("accounts") : null;
+            SharedPreferences prefs = getSharedPreferences(AntiCustomTabsLauncher.PREFS_NAME, MODE_PRIVATE);
             if (accs == null || accs.length() == 0) {
-                if (!autoPromptedPicker) {
+                if (!autoPromptedPicker && !prefs.getBoolean(KEY_AUTO_PICKER_SHOWN, false)) {
                     autoPromptedPicker = true;
+                    prefs.edit().putBoolean(KEY_AUTO_PICKER_SHOWN, true).apply();
                     handler.postDelayed(() -> launchDeviceGooglePicker(REQ_PICK_BATCH_GOOGLE), 250);
                 }
             } else if (st != null && st.optBoolean("autoOpenLast", false)) {
@@ -319,7 +322,30 @@ public class MainActivity extends Activity {
             } else if (out.has("launchUrl") && !out.isNull("launchUrl")) {
                 String url = out.optString("launchUrl", "");
                 if (!url.isEmpty()) {
-                    AntiCustomTabsLauncher.launch(this, url);
+                    String accId = "default";
+                    String accName = "Antigravity";
+                    if (st != null) {
+                        String lastId = st.optString("lastAccountId", "");
+                        JSONArray accs = st.optJSONArray("accounts");
+                        if (accs != null) {
+                            for (int i = 0; i < accs.length(); i++) {
+                                JSONObject a = accs.optJSONObject(i);
+                                if (a != null && lastId.equals(a.optString("id"))) {
+                                    accId = a.optString("id", "default");
+                                    accName = a.optString("name", "Antigravity");
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    Intent hubIntent = new Intent(this, LocalHubActivity.class);
+                    hubIntent.putExtra("port", -1);
+                    hubIntent.putExtra("accountId", accId);
+                    hubIntent.putExtra("accountName", accName);
+                    hubIntent.putExtra("fallbackUrl", url);
+                    hubIntent.putExtra("isVi", isVi);
+                    hubIntent.putExtra("openCliDrawer", false);
+                    startActivity(hubIntent);
                 }
             }
         } catch (Exception ignored) {
@@ -464,7 +490,7 @@ public class MainActivity extends Activity {
             dynamicBody.addView(ab, abLp);
         }
 
-        // 3. Run Target Bar: [📱 Local] [>_ CLI] [💻 Đồng bộ PC] [☁️ Cloud]
+        // 3. Run Target Bar: [📱 Local + CLI] [💻 Đồng bộ PC] [☁️ Cloud 2.0]
         LinearLayout targetRow = new LinearLayout(this);
         targetRow.setOrientation(LinearLayout.HORIZONTAL);
         targetRow.setBackground(rounded(CARD, BORDER, 14));
@@ -473,46 +499,45 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         trLp.setMargins(dp(16), dp(4), dp(16), dp(6));
 
-        addTargetBtn(targetRow, str.optString("targetLocal"), "local".equals(runTarget), BLUE,
+        addTargetBtn(targetRow, str.optString("targetLocal"), "local".equals(runTarget) || "cli".equals(runTarget), BLUE,
                 () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"local\"}"));
-        addTargetBtn(targetRow, str.optString("targetCli", ">_ CLI"), "cli".equals(runTarget), Color.parseColor("#0EA5E9"),
-                () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"cli\"}"));
         addTargetBtn(targetRow, str.optString("targetPcsync"), "pcsync".equals(runTarget), VIOLET,
                 () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"pcsync\"}"));
         addTargetBtn(targetRow, str.optString("targetCloud"), "cloud".equals(runTarget), PINK,
                 () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"cloud\"}"));
         dynamicBody.addView(targetRow, trLp);
 
-        // 4. Contextual Target Info Card (Local Official Installer OR PC Sync Guide)
-        if ("local".equals(runTarget)) {
+        // 4. Contextual Target Info Card (Local Official Installer + Background CLI OR PC Sync Guide)
+        if ("local".equals(runTarget) || "cli".equals(runTarget)) {
             boolean installed = LocalEngineManager.isInstalled(this);
             String ver = LocalEngineManager.getInstalledVersion(this);
 
             LinearLayout lc = new LinearLayout(this);
-            lc.setOrientation(LinearLayout.HORIZONTAL);
-            lc.setGravity(Gravity.CENTER_VERTICAL);
+            lc.setOrientation(LinearLayout.VERTICAL);
             lc.setBackground(rounded(CARD, installed ? BORDER_SELECTED : BORDER, 14));
             lc.setPadding(dp(12), dp(10), dp(12), dp(10));
             LinearLayout.LayoutParams lcLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lcLp.setMargins(dp(16), 0, dp(16), dp(6));
 
-            LinearLayout lcMeta = new LinearLayout(this);
-            lcMeta.setOrientation(LinearLayout.VERTICAL);
             TextView lcTitle = new TextView(this);
             lcTitle.setText(str.optString("localCardTitle"));
             lcTitle.setTextColor(TEXT);
             lcTitle.setTextSize(12);
             lcTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            lc.addView(lcTitle);
+
             TextView lcSub = new TextView(this);
             lcSub.setText(installed
                     ? str.optString("localInstalledPrefix") + " v" + (ver.isEmpty() ? "latest" : ver)
                     : str.optString("localNotInstalled"));
             lcSub.setTextColor(installed ? GREEN_OK : MUTED);
             lcSub.setTextSize(11);
-            lcMeta.addView(lcTitle);
-            lcMeta.addView(lcSub);
-            lc.addView(lcMeta, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            lcSub.setPadding(0, dp(2), 0, dp(8));
+            lc.addView(lcSub);
+
+            LinearLayout lcBtns = new LinearLayout(this);
+            lcBtns.setOrientation(LinearLayout.HORIZONTAL);
 
             Button upBtn = new Button(this);
             upBtn.setText(installed ? str.optString("localUpdateBtn") : str.optString("localInstallBtn"));
@@ -521,65 +546,13 @@ public class MainActivity extends Activity {
             upBtn.setTypeface(Typeface.DEFAULT_BOLD);
             upBtn.setAllCaps(false);
             upBtn.setBackground(rounded(BLUE, 0, 10));
-            upBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+            upBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
             upBtn.setMinHeight(0);
             upBtn.setMinimumHeight(0);
             upBtn.setOnClickListener(v -> LocalEngineManager.checkAndUpdate(this, isVi, this::render));
-            lc.addView(upBtn);
-            dynamicBody.addView(lc, lcLp);
-        } else if ("cli".equals(runTarget)) {
-            LinearLayout cliCard = new LinearLayout(this);
-            cliCard.setOrientation(LinearLayout.VERTICAL);
-            cliCard.setBackground(rounded(CARD, Color.parseColor("#0EA5E9"), 14));
-            cliCard.setPadding(dp(12), dp(10), dp(12), dp(10));
-            LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            ccLp.setMargins(dp(16), 0, dp(16), dp(6));
-
-            TextView ccTitle = new TextView(this);
-            ccTitle.setText(str.optString("cliCardTitle"));
-            ccTitle.setTextColor(SKY);
-            ccTitle.setTextSize(12);
-            ccTitle.setTypeface(Typeface.DEFAULT_BOLD);
-            cliCard.addView(ccTitle);
-
-            TextView ccBody = new TextView(this);
-            ccBody.setText(str.optString("cliCardBody"));
-            ccBody.setTextColor(MUTED);
-            ccBody.setTextSize(11);
-            ccBody.setPadding(0, dp(3), 0, dp(8));
-            cliCard.addView(ccBody);
-
-            LinearLayout ccBtns = new LinearLayout(this);
-            ccBtns.setOrientation(LinearLayout.HORIZONTAL);
-
-            Button openCliBtn = new Button(this);
-            openCliBtn.setText(str.optString("cliOpenNowBtn", ">_ Mở Terminal"));
-            openCliBtn.setTextColor(Color.WHITE);
-            openCliBtn.setTextSize(11);
-            openCliBtn.setTypeface(Typeface.DEFAULT_BOLD);
-            openCliBtn.setAllCaps(false);
-            openCliBtn.setBackground(rounded(BLUE, 0, 10));
-            openCliBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
-            openCliBtn.setMinHeight(0);
-            openCliBtn.setMinimumHeight(0);
-            openCliBtn.setOnClickListener(v -> {
-                String accId = "default";
-                String accName = "Antigravity";
-                String accEmail = "";
-                if (accounts != null && accounts.length() > 0) {
-                    JSONObject first = accounts.optJSONObject(0);
-                    if (first != null) {
-                        accId = first.optString("id", "default");
-                        accName = first.optString("name", "Antigravity");
-                        accEmail = first.optString("email", "");
-                    }
-                }
-                openAntigravityWithCli(accId, accName, accEmail, isVi);
-            });
-            LinearLayout.LayoutParams ocLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            ocLp.rightMargin = dp(8);
-            ccBtns.addView(openCliBtn, ocLp);
+            LinearLayout.LayoutParams ubLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            ubLp.rightMargin = dp(8);
+            lcBtns.addView(upBtn, ubLp);
 
             Button termuxBtn = new Button(this);
             termuxBtn.setText(str.optString("termuxBtn", "🐧 Termux Full"));
@@ -592,10 +565,10 @@ public class MainActivity extends Activity {
             termuxBtn.setMinHeight(0);
             termuxBtn.setMinimumHeight(0);
             termuxBtn.setOnClickListener(v -> LocalCliActivity.openTermuxOrGuide(this, isVi));
-            ccBtns.addView(termuxBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            lcBtns.addView(termuxBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-            cliCard.addView(ccBtns);
-            dynamicBody.addView(cliCard, ccLp);
+            lc.addView(lcBtns);
+            dynamicBody.addView(lc, lcLp);
         } else if ("pcsync".equals(runTarget)) {
             LinearLayout pcCard = new LinearLayout(this);
             pcCard.setOrientation(LinearLayout.VERTICAL);
@@ -951,11 +924,12 @@ public class MainActivity extends Activity {
                 tRow.addView(nameTv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
                 TextView slotTv = new TextView(this);
-                slotTv.setText(hasRealEmail ? "Google" : ("authuser=" + authUser));
-                slotTv.setTextColor(hasRealEmail ? Color.parseColor("#60A5FA") : MUTED);
+                boolean hasPcLink = !acc.optString("pcSyncUrl", "").trim().isEmpty();
+                slotTv.setText(hasPcLink ? "💻 PC Link" : (hasRealEmail ? "Google" : ("authuser=" + authUser)));
+                slotTv.setTextColor(hasPcLink ? Color.parseColor("#C4B5FD") : (hasRealEmail ? Color.parseColor("#60A5FA") : MUTED));
                 slotTv.setTextSize(10);
                 slotTv.setTypeface(Typeface.MONOSPACE);
-                slotTv.setBackground(rounded(hasRealEmail ? CARD_SELECTED : Color.parseColor("#27272A"), 0, 6));
+                slotTv.setBackground(rounded(hasPcLink ? Color.parseColor("#2E1065") : (hasRealEmail ? CARD_SELECTED : Color.parseColor("#27272A")), 0, 6));
                 slotTv.setPadding(dp(6), dp(2), dp(6), dp(2));
                 LinearLayout.LayoutParams slLp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1091,7 +1065,7 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(10);
+        b.setTextSize(11);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(active ? Color.WHITE : MUTED);
         b.setBackground(rounded(active ? activeColor : Color.TRANSPARENT, 0, 10));
