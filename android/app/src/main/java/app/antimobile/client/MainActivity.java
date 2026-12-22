@@ -306,6 +306,15 @@ public class MainActivity extends Activity {
                             isVi
                     );
                 }
+            } else if (out.has("launchCliAccount") && !out.isNull("launchCliAccount")) {
+                JSONObject cliAcc = out.optJSONObject("launchCliAccount");
+                if (cliAcc != null) {
+                    Intent cliIntent = new Intent(this, LocalCliActivity.class);
+                    cliIntent.putExtra("accountId", cliAcc.optString("id", "default"));
+                    cliIntent.putExtra("accountName", cliAcc.optString("name", "Antigravity"));
+                    cliIntent.putExtra("isVi", isVi);
+                    startActivity(cliIntent);
+                }
             } else if (out.has("launchUrl") && !out.isNull("launchUrl")) {
                 String url = out.optString("launchUrl", "");
                 if (!url.isEmpty()) {
@@ -454,7 +463,7 @@ public class MainActivity extends Activity {
             dynamicBody.addView(ab, abLp);
         }
 
-        // 3. Run Target Bar: [📱 Local] [💻 Đồng bộ PC] [☁️ Cloud]
+        // 3. Run Target Bar: [📱 Local] [>_ CLI] [💻 Đồng bộ PC] [☁️ Cloud]
         LinearLayout targetRow = new LinearLayout(this);
         targetRow.setOrientation(LinearLayout.HORIZONTAL);
         targetRow.setBackground(rounded(CARD, BORDER, 14));
@@ -465,6 +474,8 @@ public class MainActivity extends Activity {
 
         addTargetBtn(targetRow, str.optString("targetLocal"), "local".equals(runTarget), BLUE,
                 () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"local\"}"));
+        addTargetBtn(targetRow, str.optString("targetCli", ">_ CLI"), "cli".equals(runTarget), Color.parseColor("#0EA5E9"),
+                () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"cli\"}"));
         addTargetBtn(targetRow, str.optString("targetPcsync"), "pcsync".equals(runTarget), VIOLET,
                 () -> dispatch("{\"type\":\"setRunTarget\",\"target\":\"pcsync\"}"));
         addTargetBtn(targetRow, str.optString("targetCloud"), "cloud".equals(runTarget), PINK,
@@ -515,6 +526,77 @@ public class MainActivity extends Activity {
             upBtn.setOnClickListener(v -> LocalEngineManager.checkAndUpdate(this, isVi, this::render));
             lc.addView(upBtn);
             dynamicBody.addView(lc, lcLp);
+        } else if ("cli".equals(runTarget)) {
+            LinearLayout cliCard = new LinearLayout(this);
+            cliCard.setOrientation(LinearLayout.VERTICAL);
+            cliCard.setBackground(rounded(CARD, Color.parseColor("#0EA5E9"), 14));
+            cliCard.setPadding(dp(12), dp(10), dp(12), dp(10));
+            LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            ccLp.setMargins(dp(16), 0, dp(16), dp(6));
+
+            TextView ccTitle = new TextView(this);
+            ccTitle.setText(str.optString("cliCardTitle"));
+            ccTitle.setTextColor(SKY);
+            ccTitle.setTextSize(12);
+            ccTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            cliCard.addView(ccTitle);
+
+            TextView ccBody = new TextView(this);
+            ccBody.setText(str.optString("cliCardBody"));
+            ccBody.setTextColor(MUTED);
+            ccBody.setTextSize(11);
+            ccBody.setPadding(0, dp(3), 0, dp(8));
+            cliCard.addView(ccBody);
+
+            LinearLayout ccBtns = new LinearLayout(this);
+            ccBtns.setOrientation(LinearLayout.HORIZONTAL);
+
+            Button openCliBtn = new Button(this);
+            openCliBtn.setText(str.optString("cliOpenNowBtn", ">_ Mở Terminal"));
+            openCliBtn.setTextColor(Color.WHITE);
+            openCliBtn.setTextSize(11);
+            openCliBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            openCliBtn.setAllCaps(false);
+            openCliBtn.setBackground(rounded(BLUE, 0, 10));
+            openCliBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+            openCliBtn.setMinHeight(0);
+            openCliBtn.setMinimumHeight(0);
+            openCliBtn.setOnClickListener(v -> {
+                String accId = "default";
+                String accName = "Antigravity";
+                if (accounts != null && accounts.length() > 0) {
+                    JSONObject first = accounts.optJSONObject(0);
+                    if (first != null) {
+                        accId = first.optString("id", "default");
+                        accName = first.optString("name", "Antigravity");
+                    }
+                }
+                Intent cliIntent = new Intent(this, LocalCliActivity.class);
+                cliIntent.putExtra("accountId", accId);
+                cliIntent.putExtra("accountName", accName);
+                cliIntent.putExtra("isVi", isVi);
+                startActivity(cliIntent);
+            });
+            LinearLayout.LayoutParams ocLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            ocLp.rightMargin = dp(8);
+            ccBtns.addView(openCliBtn, ocLp);
+
+            Button termuxBtn = new Button(this);
+            termuxBtn.setText(str.optString("termuxBtn", "🐧 Termux Full"));
+            termuxBtn.setTextColor(GREEN_OK);
+            termuxBtn.setTextSize(11);
+            termuxBtn.setTypeface(Typeface.DEFAULT_BOLD);
+            termuxBtn.setAllCaps(false);
+            termuxBtn.setBackground(rounded(BG, BORDER, 10));
+            termuxBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+            termuxBtn.setMinHeight(0);
+            termuxBtn.setMinimumHeight(0);
+            termuxBtn.setOnClickListener(v -> LocalCliActivity.openTermuxOrGuide(this, isVi));
+            ccBtns.addView(termuxBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            cliCard.addView(ccBtns);
+            dynamicBody.addView(cliCard, ccLp);
         } else if ("pcsync".equals(runTarget)) {
             LinearLayout pcCard = new LinearLayout(this);
             pcCard.setOrientation(LinearLayout.VERTICAL);
@@ -987,7 +1069,7 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(11);
+        b.setTextSize(10);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(active ? Color.WHITE : MUTED);
         b.setBackground(rounded(active ? activeColor : Color.TRANSPARENT, 0, 10));

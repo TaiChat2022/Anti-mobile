@@ -64,6 +64,12 @@ struct UiStringsModel: Codable {
     let emptyAccountsBody: String
     let bulkDialogTitle: String
     let bulkDialogHint: String
+    let targetCli: String
+    let cliCardTitle: String
+    let cliCardBody: String
+    let cliOpenNowBtn: String
+    let termuxBtn: String
+    let iosCliNote: String
 }
 
 struct AppStateModel: Codable {
@@ -91,6 +97,7 @@ struct DispatchOutput: Codable {
     let launchButtonLabel: String
     let launchUrl: String?
     let launchLocalAccount: AntiAccount?
+    let launchCliAccount: AntiAccount?
     let copyPrompt: String?
 }
 
@@ -101,6 +108,7 @@ final class RustBridgeStore: ObservableObject {
     @Published var autoCountdown: Int? = nil
     @Published var copiedToast = false
     @Published var showIosLocalAlert = false
+    @Published var showIosCliAlert = false
 
     private var timer: Timer?
 
@@ -148,6 +156,8 @@ final class RustBridgeStore: ObservableObject {
 
         if decoded.launchLocalAccount != nil {
             showIosLocalAlert = true
+        } else if decoded.launchCliAccount != nil {
+            showIosCliAlert = true
         } else if let urlStr = decoded.launchUrl, let url = URL(string: urlStr) {
             presentSafari(url: url)
         }
@@ -227,6 +237,8 @@ struct ContentView: View {
                         pcSyncGuideCard(str: out.strings)
                     } else if out.state.runTarget == "local" {
                         iosLocalCard(str: out.strings)
+                    } else if out.state.runTarget == "cli" {
+                        iosCliCard(str: out.strings)
                     }
                     if out.state.activeMulti && !out.queue.isEmpty {
                         multiBanner(out: out)
@@ -249,6 +261,14 @@ struct ContentView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(store.output?.strings.iosLocalNote ?? "")
+        }
+        .alert("Anti-Mobile CLI", isPresented: $store.showIosCliAlert) {
+            Button("💻 \(store.output?.strings.targetPcsync ?? "PC Sync")") {
+                store.dispatch(action: ["type": "setRunTarget", "target": "pcsync"])
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.output?.strings.iosCliNote ?? "")
         }
         .sheet(item: $editingAccount) { acc in
             if let str = store.output?.strings {
@@ -383,6 +403,9 @@ struct ContentView: View {
             targetTab(label: out.strings.targetLocal, active: out.state.runTarget == "local", color: "#2563EB") {
                 store.dispatch(action: ["type": "setRunTarget", "target": "local"])
             }
+            targetTab(label: out.strings.targetCli, active: out.state.runTarget == "cli", color: "#0EA5E9") {
+                store.dispatch(action: ["type": "setRunTarget", "target": "cli"])
+            }
             targetTab(label: out.strings.targetPcsync, active: out.state.runTarget == "pcsync", color: "#8B5CF6") {
                 store.dispatch(action: ["type": "setRunTarget", "target": "pcsync"])
             }
@@ -401,7 +424,7 @@ struct ContentView: View {
     private func targetTab(label: String, active: Bool, color: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
                 .background(active ? Color(hex: color) : Color.clear)
@@ -437,6 +460,19 @@ struct ContentView: View {
             .background(Color(hex: "#121216"))
             .cornerRadius(14)
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#F59E0B").opacity(0.4), lineWidth: 1))
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+    }
+
+    private func iosCliCard(str: UiStringsModel) -> some View {
+        Text(str.iosCliNote)
+            .font(.system(size: 11))
+            .foregroundColor(Color(hex: "#38BDF8"))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(11)
+            .background(Color(hex: "#121216"))
+            .cornerRadius(14)
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: "#0EA5E9").opacity(0.45), lineWidth: 1))
             .padding(.horizontal, 16)
             .padding(.top, 6)
     }

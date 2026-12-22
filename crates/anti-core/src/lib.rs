@@ -26,6 +26,7 @@ impl Default for Language {
 #[serde(rename_all = "lowercase")]
 pub enum RunTarget {
     Local,
+    Cli,
     PcSync,
     Cloud,
 }
@@ -307,6 +308,12 @@ pub struct UiStrings {
     pub empty_accounts_body: &'static str,
     pub bulk_dialog_title: &'static str,
     pub bulk_dialog_hint: &'static str,
+    pub target_cli: &'static str,
+    pub cli_card_title: &'static str,
+    pub cli_card_body: &'static str,
+    pub cli_open_now_btn: &'static str,
+    pub termux_btn: &'static str,
+    pub ios_cli_note: &'static str,
 }
 
 pub fn get_ui_strings(lang: Language) -> UiStrings {
@@ -355,6 +362,12 @@ pub fn get_ui_strings(lang: Language) -> UiStrings {
             empty_accounts_body: "Bấm nút bên dưới để chọn trực tiếp các tài khoản Gmail đang có trên điện thoại (ví dụ dangminhtai...@gmail.com). Chọn liên tiếp nhiều tài khoản rồi bấm Hủy khi xong.",
             bulk_dialog_title: "Nhập / Dán danh sách Gmail",
             bulk_dialog_hint: "Mỗi dòng 1 địa chỉ Gmail thật của bạn...",
+            target_cli: ">_ CLI",
+            cli_card_title: "Terminal / CLI tích hợp & Termux Full Linux",
+            cli_card_body: "Mở Terminal tích hợp chạy thẳng lệnh agy & shell theo từng tài khoản, hoặc mở Termux nếu cần môi trường Linux đầy đủ (pkg, git, python, node, rust).",
+            cli_open_now_btn: ">_ Mở Terminal",
+            termux_btn: "🐧 Termux Full",
+            ios_cli_note: "iOS không cho chạy shell/Termux cục bộ. Hãy dùng 💻 Đồng bộ PC (Remote Control) để chạy Antigravity CLI từ máy tính của bạn.",
         },
         Language::En => UiStrings {
             lang_badge: "🇺🇸 EN",
@@ -400,6 +413,12 @@ pub fn get_ui_strings(lang: Language) -> UiStrings {
             empty_accounts_body: "Tap below to pick the real Gmail accounts signed into your phone. Tap accounts one after another, then tap Cancel when done.",
             bulk_dialog_title: "Enter / Paste Gmail List",
             bulk_dialog_hint: "One real Gmail address per line...",
+            target_cli: ">_ CLI",
+            cli_card_title: "Built-in CLI Terminal & Termux Full Linux",
+            cli_card_body: "Open built-in Terminal running agy & Android shell per account, or launch Termux for a full Linux environment (pkg, git, python, node, rust).",
+            cli_open_now_btn: ">_ Open Terminal",
+            termux_btn: "🐧 Termux Full",
+            ios_cli_note: "iOS blocks local shell/Termux execution. Use 💻 PC Sync (Remote Control) to drive Antigravity CLI from your computer.",
         },
     }
 }
@@ -453,6 +472,7 @@ pub struct DispatchOutput {
     pub launch_button_label: String,
     pub launch_url: Option<String>,
     pub launch_local_account: Option<AntiAccount>,
+    pub launch_cli_account: Option<AntiAccount>,
     pub copy_prompt: Option<String>,
 }
 
@@ -573,12 +593,13 @@ pub fn dispatch_action(state_json: &str, action_json: &str) -> String {
 
     let mut launch_url: Option<String> = None;
     let mut launch_local_account: Option<AntiAccount> = None;
+    let mut launch_cli_account: Option<AntiAccount> = None;
 
     let mut trigger_account = |acc: AntiAccount, target: RunTarget| {
-        if target == RunTarget::Local {
-            launch_local_account = Some(acc);
-        } else {
-            launch_url = Some(build_target_url(&acc, target));
+        match target {
+            RunTarget::Local => launch_local_account = Some(acc),
+            RunTarget::Cli => launch_cli_account = Some(acc),
+            _ => launch_url = Some(build_target_url(&acc, target)),
         }
     };
 
@@ -804,7 +825,9 @@ pub fn dispatch_action(state_json: &str, action_json: &str) -> String {
         Language::En => format!("▶ Launch Multi-Anti ({} accounts)", queue.len()),
     };
 
-    let copy_prompt = if (launch_url.is_some() || launch_local_account.is_some())
+    let copy_prompt = if (launch_url.is_some()
+        || launch_local_account.is_some()
+        || launch_cli_account.is_some())
         && !state.saved_prompt.trim().is_empty()
     {
         Some(state.saved_prompt.trim().to_string())
@@ -826,6 +849,7 @@ pub fn dispatch_action(state_json: &str, action_json: &str) -> String {
         launch_button_label,
         launch_url,
         launch_local_account,
+        launch_cli_account,
         copy_prompt,
     };
 
@@ -913,6 +937,20 @@ mod tests {
         .unwrap();
         assert!(out_tap["launchUrl"].is_null());
         assert_eq!(out_tap["launchLocalAccount"]["id"], "acc-user-gmail-com");
+
+        let out_cli: serde_json::Value = serde_json::from_str(&dispatch_action(
+            s2,
+            r#"{"type":"setRunTarget","target":"cli"}"#,
+        ))
+        .unwrap();
+        let s3 = out_cli["stateJson"].as_str().unwrap();
+        let out_cli_tap: serde_json::Value = serde_json::from_str(&dispatch_action(
+            s3,
+            r#"{"type":"tapAccount","id":"acc-user-gmail-com"}"#,
+        ))
+        .unwrap();
+        assert!(out_cli_tap["launchUrl"].is_null());
+        assert_eq!(out_cli_tap["launchCliAccount"]["id"], "acc-user-gmail-com");
     }
 
     #[test]

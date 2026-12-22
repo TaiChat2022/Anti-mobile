@@ -49,10 +49,13 @@
 - **Trên iOS & Android**: Hoặc bấm **`📋 Dán nhiều Gmail`** để nhập/dán nhiều địa chỉ Gmail cùng lúc (cách nhau bởi xuống dòng hoặc dấu phẩy).
 - Khi mở Antigravity, app tự định tuyến theo đúng email (`?authuser=<email>`) thay vì dùng slot giả.
 
-### Bước 3 — Chọn 1 trong 3 chế độ chạy
+### Bước 3 — Chọn 1 trong 4 chế độ chạy
 1. **📱 Local (Android ARM64)**: Bấm **Tải & Cài chính chủ** (hoặc **Cập nhật chính chủ**) để app tải bản CLI Android ARM64 chính thức từ Google (`storage.googleapis.com/antigravity-public/...`), xác thực **SHA-512**, cô lập từng tài khoản theo thư mục riêng và chạy ngay trên `127.0.0.1` (chỉ mở HTTP loopback cục bộ qua `network_security_config.xml`).
-2. **💻 Đồng bộ Conversation với PC**: Trên Antigravity PC bật **Settings → Application → Enable Remote Control** (hoặc gõ `/remote-control`). Khi mở trên điện thoại, chọn tên máy PC ở góc trên trái để xem & tiếp tục toàn bộ hội thoại từ PC, hoặc bấm **Sửa** để gắn link `antigravity.google.com/r/...` cho từng tài khoản.
-3. **☁️ Cloud (`antigravity.google.com`)**: Mở trực tiếp Antigravity Cloud khi không bật PC.
+2. **>_ CLI (Terminal tích hợp & Termux Full Linux)**:
+   - Bấm **`>_ Mở Terminal`** để mở Terminal tích hợp ngay trong Anti-Mobile, chạy trực tiếp lệnh `agy` và `/system/bin/sh` theo từng tài khoản.
+   - Bấm **`🐧 Termux Full`** nếu bạn cần môi trường Linux đầy đủ (`pkg`, `git`, `python`, `node`, `rust`): app tự động copy sẵn lệnh cài `agy` và mở Termux (hoặc dẫn link GitHub Termux chính thức nếu chưa cài).
+3. **💻 Đồng bộ Conversation với PC**: Trên Antigravity PC bật **Settings → Application → Enable Remote Control** (hoặc gõ `/remote-control`). Khi mở trên điện thoại, chọn tên máy PC ở góc trên trái để xem & tiếp tục toàn bộ hội thoại từ PC, hoặc bấm **Sửa** để gắn link `antigravity.google.com/r/...` cho từng tài khoản.
+4. **☁️ Cloud (`antigravity.google.com`)**: Mở trực tiếp Antigravity Cloud khi không bật PC.
 
 ### Bước 4 — Dùng 1 Tài khoản hoặc Multi-Anti (Liên tiếp)
 - **1 Tài khoản**: Chạm vào tài khoản bất kỳ để mở ngay Antigravity.
