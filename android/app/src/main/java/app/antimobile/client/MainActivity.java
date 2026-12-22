@@ -1066,7 +1066,7 @@ public class MainActivity extends Activity {
 
     private void openAntigravityWithCli(String accId, String accName, String accEmail, boolean isVi) {
         if (LocalEngineManager.isInstalled(this)) {
-            LocalEngineManager.launchLocalAccount(this, accId, accName, isVi, true);
+            LocalEngineManager.launchLocalAccount(this, accId, accName, isVi, false);
         } else {
             String url = "https://antigravity.google.com/";
             if (accEmail != null && accEmail.trim().contains("@")) {
@@ -1082,7 +1082,7 @@ public class MainActivity extends Activity {
             hubIntent.putExtra("accountName", accName);
             hubIntent.putExtra("fallbackUrl", url);
             hubIntent.putExtra("isVi", isVi);
-            hubIntent.putExtra("openCliDrawer", true);
+            hubIntent.putExtra("openCliDrawer", false);
             startActivity(hubIntent);
         }
     }

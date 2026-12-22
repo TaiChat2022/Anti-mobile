@@ -138,7 +138,10 @@ public class LocalHubActivity extends Activity {
         topBar.addView(backBtn);
 
         TextView title = new TextView(this);
-        title.setText(accountName + (port > 0 ? " • Antigravity 2.0" : " • Antigravity"));
+        String displayTitle = "Antigravity".equalsIgnoreCase(accountName)
+                ? "Antigravity 2.0"
+                : (accountName + " • Antigravity 2.0");
+        title.setText(displayTitle);
         title.setTextColor(TEXT);
         title.setTextSize(12);
         title.setTypeface(Typeface.DEFAULT_BOLD);
