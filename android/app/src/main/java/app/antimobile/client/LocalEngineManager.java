@@ -41,9 +41,33 @@ public final class LocalEngineManager {
             "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/android_arm64.json";
     private static final String KEY_INSTALLED_VER = "installed_agy_version";
     private static final ConcurrentHashMap<String, Process> RUNNING_HUBS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, StringBuilder> HUB_LOGS = new ConcurrentHashMap<>();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private LocalEngineManager() {}
+
+    private static void appendHubLog(String accountId, String line) {
+        StringBuilder sb = HUB_LOGS.computeIfAbsent(accountId, k -> new StringBuilder());
+        synchronized (sb) {
+            sb.append(line).append('\n');
+            if (sb.length() > 16000) {
+                sb.delete(0, sb.length() - 12000);
+            }
+        }
+    }
+
+    public static String getHubLogs(String accountId) {
+        StringBuilder sb = HUB_LOGS.get(accountId);
+        if (sb == null) return "";
+        synchronized (sb) {
+            return sb.toString();
+        }
+    }
+
+    public static boolean isHubRunning(String accountId) {
+        Process p = RUNNING_HUBS.get(accountId);
+        return p != null && p.isAlive();
+    }
 
     public static File getBinaryFile(Context ctx) {
         return new File(new File(ctx.getFilesDir(), "bin"), "agy");
@@ -146,8 +170,12 @@ public final class LocalEngineManager {
     }
 
     public static void launchLocalAccount(Activity act, String accountId, String accountName, boolean isVi) {
+        launchLocalAccount(act, accountId, accountName, isVi, false);
+    }
+
+    public static void launchLocalAccount(Activity act, String accountId, String accountName, boolean isVi, boolean openCliDrawer) {
         if (!isInstalled(act)) {
-            checkAndUpdate(act, isVi, () -> launchLocalAccount(act, accountId, accountName, isVi));
+            checkAndUpdate(act, isVi, () -> launchLocalAccount(act, accountId, accountName, isVi, openCliDrawer));
             return;
         }
 
@@ -195,8 +223,20 @@ public final class LocalEngineManager {
                     hubPb.environment().put("HOME", homeDir.getAbsolutePath());
                     hubPb.directory(workDir);
                     hubPb.redirectErrorStream(true);
+                    HUB_LOGS.put(accountId, new StringBuilder());
+                    appendHubLog(accountId, "Starting agy --hub --hub-port " + port + "...");
                     Process hubProc = hubPb.start();
                     RUNNING_HUBS.put(accountId, hubProc);
+                    new Thread(() -> {
+                        try (BufferedReader br = new BufferedReader(
+                                new InputStreamReader(hubProc.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = br.readLine()) != null) {
+                                appendHubLog(accountId, line);
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }).start();
 
                     boolean ready = false;
                     for (int i = 0; i < 30; i++) {
@@ -217,8 +257,10 @@ public final class LocalEngineManager {
                     loading.dismiss();
                     Intent intent = new Intent(act, LocalHubActivity.class);
                     intent.putExtra("port", port);
+                    intent.putExtra("accountId", accountId);
                     intent.putExtra("accountName", accountName);
                     intent.putExtra("isVi", isVi);
+                    intent.putExtra("openCliDrawer", openCliDrawer);
                     act.startActivity(intent);
                 });
             } catch (Exception e) {

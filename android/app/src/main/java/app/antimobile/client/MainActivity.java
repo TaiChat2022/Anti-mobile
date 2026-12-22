@@ -309,11 +309,12 @@ public class MainActivity extends Activity {
             } else if (out.has("launchCliAccount") && !out.isNull("launchCliAccount")) {
                 JSONObject cliAcc = out.optJSONObject("launchCliAccount");
                 if (cliAcc != null) {
-                    Intent cliIntent = new Intent(this, LocalCliActivity.class);
-                    cliIntent.putExtra("accountId", cliAcc.optString("id", "default"));
-                    cliIntent.putExtra("accountName", cliAcc.optString("name", "Antigravity"));
-                    cliIntent.putExtra("isVi", isVi);
-                    startActivity(cliIntent);
+                    openAntigravityWithCli(
+                            cliAcc.optString("id", "default"),
+                            cliAcc.optString("name", "Antigravity"),
+                            cliAcc.optString("email", ""),
+                            isVi
+                    );
                 }
             } else if (out.has("launchUrl") && !out.isNull("launchUrl")) {
                 String url = out.optString("launchUrl", "");
@@ -565,18 +566,16 @@ public class MainActivity extends Activity {
             openCliBtn.setOnClickListener(v -> {
                 String accId = "default";
                 String accName = "Antigravity";
+                String accEmail = "";
                 if (accounts != null && accounts.length() > 0) {
                     JSONObject first = accounts.optJSONObject(0);
                     if (first != null) {
                         accId = first.optString("id", "default");
                         accName = first.optString("name", "Antigravity");
+                        accEmail = first.optString("email", "");
                     }
                 }
-                Intent cliIntent = new Intent(this, LocalCliActivity.class);
-                cliIntent.putExtra("accountId", accId);
-                cliIntent.putExtra("accountName", accName);
-                cliIntent.putExtra("isVi", isVi);
-                startActivity(cliIntent);
+                openAntigravityWithCli(accId, accName, accEmail, isVi);
             });
             LinearLayout.LayoutParams ocLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             ocLp.rightMargin = dp(8);
@@ -1062,6 +1061,29 @@ public class MainActivity extends Activity {
             floatingBar.addView(fCard);
         } else {
             floatingBar.setVisibility(View.GONE);
+        }
+    }
+
+    private void openAntigravityWithCli(String accId, String accName, String accEmail, boolean isVi) {
+        if (LocalEngineManager.isInstalled(this)) {
+            LocalEngineManager.launchLocalAccount(this, accId, accName, isVi, true);
+        } else {
+            String url = "https://antigravity.google.com/";
+            if (accEmail != null && accEmail.trim().contains("@")) {
+                try {
+                    url = "https://antigravity.google.com/?authuser="
+                            + java.net.URLEncoder.encode(accEmail.trim(), "UTF-8");
+                } catch (Exception ignored) {
+                }
+            }
+            Intent hubIntent = new Intent(this, LocalHubActivity.class);
+            hubIntent.putExtra("port", -1);
+            hubIntent.putExtra("accountId", accId);
+            hubIntent.putExtra("accountName", accName);
+            hubIntent.putExtra("fallbackUrl", url);
+            hubIntent.putExtra("isVi", isVi);
+            hubIntent.putExtra("openCliDrawer", true);
+            startActivity(hubIntent);
         }
     }
 

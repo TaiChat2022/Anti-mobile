@@ -44,9 +44,9 @@
 
 ### Bước 3 — Chọn 1 trong 4 chế độ chạy
 1. **📱 Local (Android ARM64)**: Bấm **Tải & Cài chính chủ** (hoặc **Cập nhật chính chủ**) để app tải bản CLI Android ARM64 chính thức từ Google (`storage.googleapis.com/antigravity-public/...`), xác thực **SHA-512**, cô lập từng tài khoản theo thư mục riêng và chạy ngay trên `127.0.0.1` (chỉ mở HTTP loopback cục bộ qua `network_security_config.xml`).
-2. **>_ CLI (Terminal tích hợp & Termux Full Linux)**:
-   - Bấm **`>_ Mở Terminal`** để mở Terminal tích hợp ngay trong Anti-Mobile, chạy trực tiếp lệnh `agy` và `/system/bin/sh` theo từng tài khoản.
-   - Bấm **`🐧 Termux Full`** nếu bạn cần môi trường Linux đầy đủ (`pkg`, `git`, `python`, `node`, `rust`): app tự động copy sẵn lệnh cài `agy` và mở Termux (hoặc dẫn link GitHub Termux chính thức nếu chưa cài).
+2. **>_ CLI (CLI chạy nền + Giao diện Antigravity 2.0 ở trên)**:
+   - Bấm **`▶ Mở UI + CLI`** để mở giao diện **Antigravity 2.0** ở phía trên và bảng **CLI chạy nền / Terminal thu gọn** ở phía dưới (xem log `agy --hub` nền hoặc chạy lệnh shell trực tiếp, có nút `>_ CLI` để đóng/mở nhanh).
+   - Bấm **`🐧 Termux Full`** nếu bạn cần môi trường Linux đầy đủ (`pkg`, `git`, `python`, `node`, `rust`).
 3. **💻 Đồng bộ Conversation với PC**: Trên Antigravity PC bật **Settings → Application → Enable Remote Control** (hoặc gõ `/remote-control`). Khi mở trên điện thoại, chọn tên máy PC ở góc trên trái để xem & tiếp tục toàn bộ hội thoại từ PC, hoặc bấm **Sửa** để gắn link `antigravity.google.com/r/...` cho từng tài khoản.
 4. **☁️ Cloud (`antigravity.google.com`)**: Mở trực tiếp Antigravity Cloud khi không bật PC.
 
