@@ -3,7 +3,6 @@ resolver = "2"
 members = [
   "crates/anti-core",
   "crates/anti-jni",
-  "crates/anti-ffi",
 ]
 
 [profile.release]

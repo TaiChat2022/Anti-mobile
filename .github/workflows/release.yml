@@ -1,4 +1,4 @@
-name: Build & Release Anti-Mobile (Pure Native Rust Android APK & iOS IPA)
+name: Build & Release Anti-Mobile (Pure Native Rust Android APK)
 
 on:
   push:
@@ -61,40 +61,9 @@ jobs:
           name: android-apk
           path: dist/Anti-Mobile-Android.apk
 
-  build-ios:
-    name: Build iOS (.ipa unsigned) — Native SwiftUI + Rust FFI
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Build Rust static library (libanti_ffi.a) for iOS ARM64
-        run: cargo build --release --target aarch64-apple-ios -p anti-ffi
-
-      - name: Generate Xcode project & build unsigned IPA
-        run: |
-          which xcodegen || brew install xcodegen
-          cd ios
-          xcodegen generate
-          xcodebuild -project AntiMobile.xcodeproj -scheme AntiMobile -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" AD_HOC_CODE_SIGNING_ALLOWED=YES build
-          mkdir -p ../dist Payload
-          cp -R build/Build/Products/Release-iphoneos/AntiMobile.app Payload/AntiMobile.app
-          zip -r ../dist/Anti-Mobile-iOS-Unsigned.ipa Payload
-          rm -rf Payload
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios-ipa
-          path: dist/Anti-Mobile-iOS-Unsigned.ipa
-
   release:
     name: Publish GitHub Release
-    needs: [build-android, build-ios]
+    needs: [build-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -121,4 +90,3 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/Anti-Mobile-Android.apk
-            release-assets/Anti-Mobile-iOS-Unsigned.ipa

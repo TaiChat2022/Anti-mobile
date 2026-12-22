@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/logo.png" width="108" height="108" alt="Anti-Mobile" />
-  <h1>Anti-Mobile — 100% Native Rust cho Android &amp; iOS</h1>
+  <h1>Anti-Mobile — 100% Native Rust cho Android</h1>
   <p>
     <strong>Phần mềm hỗ trợ mã nguồn mở (MIT), miễn phí 100%</strong> • <strong>0% WebView • 0% JS/TS • Không vi phạm bản quyền</strong><br/>
     Lấy trực tiếp tài khoản Google thật trên máy, hỗ trợ <strong>Antigravity Local chính chủ</strong> (Android ARM64), <strong>Đồng bộ Conversation với PC</strong>,<br/>
@@ -9,18 +9,12 @@
 
   <p>
     <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-Android.apk">
-      <img src="assets/btn-android.svg" height="62" alt="1. Tải Android (.apk)" />
-    </a>
-    &nbsp;&nbsp;
-    <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-iOS-Unsigned.ipa">
-      <img src="assets/btn-ios.svg" height="62" alt="2. Tải iOS (.ipa)" />
+      <img src="assets/btn-android.svg" height="62" alt="Tải Android (.apk)" />
     </a>
   </p>
 
   <p>
-    <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-Android.apk">🤖 Tải file 1: Android (.apk)</a>
-    &nbsp;•&nbsp;
-    <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-iOS-Unsigned.ipa">🍎 Tải file 2: iOS (.ipa)</a>
+    <a href="https://github.com/TaiChat2022/Anti-mobile/releases/latest/download/Anti-Mobile-Android.apk">🤖 Tải Android (.apk)</a>
     &nbsp;•&nbsp;
     <a href="https://github.com/TaiChat2022/Anti-mobile/releases">📦 Tất cả bản Releases</a>
   </p>
@@ -40,13 +34,12 @@
 
 ## Hướng dẫn sử dụng nhanh
 
-### Bước 1 — Cài đặt lên điện thoại
-- **Android**: Tải **`Anti-Mobile-Android.apk`** và bấm cài trực tiếp. *(Nếu máy Samsung bật **Tự động chặn**, vào `Cài đặt → Bảo mật và quyền riêng tư → Tự động chặn` tắt tạm để cài file `.apk`)*
-- **iOS (iPhone / iPad)**: Tải **`Anti-Mobile-iOS-Unsigned.ipa`** và cài qua **AltStore**, **Sideloadly**, hoặc **TrollStore**.
+### Bước 1 — Cài đặt lên điện thoại Android
+- Tải **`Anti-Mobile-Android.apk`** và bấm cài trực tiếp. *(Nếu máy Samsung bật **Tự động chặn**, vào `Cài đặt → Bảo mật và quyền riêng tư → Tự động chặn` tắt tạm để cài file `.apk`)*
 
 ### Bước 2 — Thêm tài khoản Google thật của bạn
-- **Trên Android**: Mở app lần đầu hoặc bấm **`📲 Lấy Gmail trên máy`** để chọn từng tài khoản Gmail đang đăng nhập trên điện thoại, sau đó bấm **Hủy** khi chọn xong.
-- **Trên iOS & Android**: Hoặc bấm **`📋 Dán nhiều Gmail`** để nhập/dán nhiều địa chỉ Gmail cùng lúc (cách nhau bởi xuống dòng hoặc dấu phẩy).
+- Mở app lần đầu hoặc bấm **`📲 Lấy Gmail trên máy`** để chọn từng tài khoản Gmail đang đăng nhập trên điện thoại, sau đó bấm **Hủy** khi chọn xong.
+- Hoặc bấm **`📋 Dán nhiều Gmail`** để nhập/dán nhiều địa chỉ Gmail cùng lúc (cách nhau bởi xuống dòng hoặc dấu phẩy).
 - Khi mở Antigravity, app tự định tuyến theo đúng email (`?authuser=<email>`) thay vì dùng slot giả.
 
 ### Bước 3 — Chọn 1 trong 4 chế độ chạy
@@ -68,7 +61,7 @@
 
 - **Rust Core Unit Tests (`cargo test -p anti-core`)**: ✅ `4 passed; 0 failed` (kiểm tra tạo URL email, lọc bỏ `slot0@gmail.com`, nhập nhiều Gmail, chế độ Local và kiểm tra SHA-512 manifest).
 - **Android Emulator E2E Test (`medium_phone`, Android 16 x86_64)**: ✅ Cài đặt trực tiếp `Anti-Mobile-Android.apk` (`v2.3.3`) từ GitHub Release; kiểm tra tự động bật bộ chọn tài khoản hệ thống khi rỗng, nhập nhiều Gmail, chuyển đổi song ngữ `🇻🇳 VI` / `🇺🇸 EN`, chế độ `Multi-Anti (Liên tiếp)` và tab `📱 Local` — **0 lỗi / 0 crash** (`logcat AndroidRuntime:E` sạch).
-- **GitHub Actions CI/CD**: ✅ Tự động build cả **`Anti-Mobile-Android.apk`** (Native Rust JNI) và **`Anti-Mobile-iOS-Unsigned.ipa`** (Native SwiftUI + Rust FFI).
+- **GitHub Actions CI/CD**: ✅ Tự động build **`Anti-Mobile-Android.apk`** (Native Rust JNI).
 
 ---
 
